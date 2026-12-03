@@ -1,6 +1,6 @@
 import { db } from "../firebase-client.js";
 import {
-  addDoc, collection, doc, getDocs, query, serverTimestamp, updateDoc, where
+  addDoc, collection, doc, getDocs, serverTimestamp, updateDoc
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
 const safe = value => String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -15,7 +15,6 @@ function currentAcademicYear() {
 
 export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml = safe, render }) {
   const profile = state.headMasterProfile || {};
-  const schoolId = String(profile.schoolId || "").trim();
   const defaultYear = String(profile.school?.academicYear || APP_CONFIG.academicYear || currentAcademicYear());
 
   main.innerHTML = `
@@ -75,14 +74,8 @@ export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml =
   }
 
   async function loadClasses() {
-    if (!schoolId) {
-      list.innerHTML = `<div class="demo-note">${T("Head Master ఖాతాలో School ID లేదు. GI Super Admin ద్వారా పాఠశాల వివరాలు సరిచేయించండి.", "School ID is missing from the Head Master profile. Ask GI Super Admin to correct the school details.")}</div>`;
-      saveButton.disabled = true;
-      return [];
-    }
     try {
-      const q = query(collection(db, "classes"), where("schoolId", "==", schoolId));
-      const snapshot = await getDocs(q);
+      const snapshot = await getDocs(collection(db, "classes"));
       const records = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
         .sort((a, b) => Number(a.classLevel) - Number(b.classLevel) || String(a.section).localeCompare(String(b.section)));
       const active = records.filter(item => item.status !== "inactive");
@@ -121,10 +114,6 @@ export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml =
 
   form.onsubmit = async event => {
     event.preventDefault();
-    if (!schoolId) {
-      showMessage(T("School ID అందుబాటులో లేదు. పాఠశాల సెట్టింగ్స్ సరిచేయాలి.", "School ID is unavailable. School setup must be corrected."));
-      return;
-    }
     const classLevel = Number(main.querySelector("#classLevel").value);
     const section = main.querySelector("#classSection").value.trim().toUpperCase();
     const academicYear = main.querySelector("#classAcademicYear").value.trim();
@@ -144,8 +133,7 @@ export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml =
     saveButton.disabled = true;
     saveButton.textContent = T("సేవ్ అవుతోంది…", "Saving…");
     try {
-      const q = query(collection(db, "classes"), where("schoolId", "==", schoolId));
-      const snapshot = await getDocs(q);
+      const snapshot = await getDocs(collection(db, "classes"));
       const duplicate = snapshot.docs.some(item => {
         const data = item.data();
         return data.status !== "inactive" &&
@@ -158,7 +146,7 @@ export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml =
         return;
       }
       await addDoc(collection(db, "classes"), {
-        schoolId, classLevel, section, academicYear,
+        classLevel, section, academicYear,
         status: "active",
         createdBy: profile.uid,
         createdAt: serverTimestamp()
