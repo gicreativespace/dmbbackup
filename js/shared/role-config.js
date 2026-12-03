@@ -7,6 +7,7 @@ export const roleMeta={
 };
 export const modules={
  hm:[
+  ["school","తరగతులు","Class Management","1వ–5వ తరగతులు, Sections మరియు విద్యా సంవత్సరం"],
   ["calendar-check","హాజరు","Attendance","ఉదయం / సాయంత్రం హాజరు, సవరణల ఆమోదం"],
   ["users","ఉపాధ్యాయులు","Teachers","ఉపాధ్యాయుల వివరాలు, తరగతుల కేటాయింపు"],
   ["graduation-cap","విద్యార్థులు","Students","విద్యార్థుల వివరాలు, తరగతి / రోల్ నిర్వహణ"],
