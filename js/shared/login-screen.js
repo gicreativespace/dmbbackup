@@ -30,7 +30,7 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
    '<p class="login-role-quote">“'+(meta.note||"")+'”</p><h3 class="login-role-heading">'+title+'</h3><p>'+view.description+'</p>'+
    '</div><div class="role-login-alert" id="loginAlert" role="alert" aria-live="assertive" hidden></div>'+view.formMarkup+
    (community?'<div class="link-row"><button type="button" class="text-link" id="communityHelp">'+T("Account సహాయం కావాలా?","Need account help?")+'</button></div>':
-   '<div class="link-row"><button type="button" class="text-link" id="forgotAccess">'+(isHm?T("Password మర్చిపోయారా?","Forgot Password?"):T("PIN మర్చిపోయారా?","Forgot PIN?"))+'</button></div>')+
+   '<div class="link-row"><button type="button" class="text-link" id="forgotAccess">'+T("PIN మర్చిపోయారా?","Forgot PIN?")+'</button></div>')+
    '</section></section>';
   main.querySelector("#backWelcome").onclick=()=>{state.role=null;state.authenticated=false;localStorage.removeItem("gim_role");localStorage.removeItem("gim_authenticated");state.view="welcome";render()};
   if(community){
