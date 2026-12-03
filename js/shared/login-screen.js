@@ -1,4 +1,4 @@
-import { signInWithRolePin, finishFirstPinSetup, activatePinSession } from "./pin-auth.js";
+import { signInWithRolePin, finishFirstPinSetup, activatePinSession, enrollHeadMasterPin } from "./pin-auth.js";
 
 export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,APP_CONFIG,authenticateHeadMaster,sendPortalPasswordReset,roleLoginViews}) {
  function login(){
@@ -41,19 +41,14 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
   if(state.role==="parent")main.querySelector("#startLink").onclick=()=>show(T("మీ Parent ID కోసం Head Master లేదా పాఠశాల కార్యాలయాన్ని సంప్రదించండి.","Please contact the Head Master or school office to receive your Parent ID."),"info");
   main.querySelector("#forgotAccess").onclick=async()=>{
    clear();
-   if(!isHm){show(T("మీ PIN మర్చిపోయినట్లయితే Head Masterను సంప్రదించి PIN reset చేయించుకోండి.","If you forgot your PIN, contact the Head Master to reset it."),"info");return;}
-   const email=main.querySelector("#loginId").value.trim();
-   if(!email){show(T("ముందుగా మీ అధికారిక Email నమోదు చేయండి.","Enter your official email first."),"warning");return;}
-   const b=main.querySelector("#forgotAccess");b.disabled=true;
-   try{await sendPortalPasswordReset(email);show(T("Password Reset లింక్ పంపబడింది. Inbox / Spam పరిశీలించండి.","Password reset link sent. Check your inbox and spam folder."),"success")}
-   catch(e){show(safeError(e))}
-   finally{b.disabled=false}
+   show(T("PIN మర్చిపోయినట్లయితే GI Super Admin లేదా పాఠశాల నిర్వాహకులను సంప్రదించండి.","If you forgot your PIN, contact GI Super Admin or your school administrator."),"info");
   };
   const finishLogin=async(token)=>{
-   await activatePinSession(token);
+   const user=await activatePinSession(token);
    state.loginAttempts={};
    state.authenticated=true;
-   state.userProfile={role:state.role};
+   state.userProfile={role:state.role,uid:user.uid};
+   if(state.role==="hm")state.headMasterProfile={uid:user.uid,role:"HEAD_MASTER"};
    localStorage.setItem("gim_role",state.role);
    localStorage.setItem("gim_authenticated","true");
    state.view="dashboard";render();
@@ -65,16 +60,17 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
    if(!id||!/^[0-9]{4}$/.test(pin)){show(T("సరైన ID మరియు 4 అంకెల PIN నమోదు చేయండి.","Enter a valid ID and a 4-digit PIN."),"warning");return;}
    const button=main.querySelector("#loginGo");button.disabled=true;button.textContent=T("ధృవీకరిస్తోంది…","Verifying…");
    try{
-    const result=await signInWithRolePin(state.role,id,pin);
+    const pinRole=state.role==="hm"?"headmaster":state.role;
+    const result=await signInWithRolePin(pinRole,id,pin);
     if(result.requiresPinSetup){
-     showFirstPinSetup(id,pin);
+     showFirstPinSetup(id,pin,pinRole);
      return;
     }
     await finishLogin(result.customToken);
    }catch(e){show(safeError(e))}
    finally{const b=main.querySelector("#loginGo");if(b){b.disabled=false;b.textContent=T("ప్రవేశించండి","Sign In")}}
   };
-  function showFirstPinSetup(id,temporaryPin){
+  function showFirstPinSetup(id,temporaryPin,pinRole=state.role){
    const panel=main.querySelector(".role-login-panel");
    const roleLabel=state.role==="teacher"?"Teacher":"Parent";
    panel.innerHTML='<div class="role-login-panel-heading"><span class="role-login-panel-kicker">FIRST TIME LOGIN</span><h3 class="login-role-heading">'+T("మీ వ్యక్తిగత PIN సెట్ చేయండి","Create your personal PIN")+'</h3><p>'+T("పాఠశాల ఇచ్చిన తాత్కాలిక PIN తర్వాత మీకు నచ్చిన కొత్త 4 అంకెల PIN నమోదు చేయండి.","Replace the temporary PIN provided by the school with your own 4-digit PIN.")+'</p></div><div class="role-login-alert" id="loginAlert" role="alert" aria-live="assertive" hidden></div><div class="field"><label for="newPin">'+T("కొత్త 4 అంకెల PIN","New 4-digit PIN")+'</label><input id="newPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><div class="field"><label for="confirmPin">'+T("PIN మళ్లీ నమోదు చేయండి","Confirm PIN")+'</label><input id="confirmPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><button class="btn full role-login-submit" id="savePin">'+T("PIN సేవ్ చేయండి","Save PIN")+'</button>';
@@ -83,21 +79,33 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
     const newPin=panel.querySelector("#newPin").value,confirm=panel.querySelector("#confirmPin").value;
     if(!/^[0-9]{4}$/.test(newPin)||newPin!==confirm){show(T("రెండు చోట్లా ఒకే 4 అంకెల PIN నమోదు చేయండి.","Enter the same 4-digit PIN in both fields."),"warning");return}
     save.disabled=true;save.textContent=T("సేవ్ చేస్తోంది…","Saving…");
-    try{const result=await finishFirstPinSetup(state.role,id,temporaryPin,newPin);await finishLogin(result.customToken)}
+    try{const result=await finishFirstPinSetup(pinRole,id,temporaryPin,newPin);await finishLogin(result.customToken)}
     catch(e){show(safeError(e));save.disabled=false;save.textContent=T("PIN సేవ్ చేయండి","Save PIN")}
    };
   }
+
+  if(isHm){
+   const activateButton=main.querySelector("#hmActivatePin");
+   if(activateButton)activateButton.onclick=()=>{
+    const panel=main.querySelector(".role-login-panel");
+    panel.innerHTML='<div class="role-login-panel-heading"><h3 class="login-role-heading">'+T("Head Master PIN Login Activation","Head Master PIN Login Activation")+'</h3><p>'+T("మొదటిసారి మాత్రమే మీ ప్రస్తుత Email ఖాతాను ధృవీకరించి మొబైల్ PIN Login ప్రారంభించండి.","Verify your existing email account once to activate mobile PIN login.")+'</p></div><div class="role-login-alert" id="loginAlert" role="alert" aria-live="assertive" hidden></div><div class="field"><label for="hmEmail">'+T("ప్రస్తుత అధికారిక Email","Current Official Email")+'</label><input id="hmEmail" type="email" autocomplete="username"></div><div class="field"><label for="hmPassword">'+T("ప్రస్తుత Password","Current Password")+'</label><input id="hmPassword" type="password" autocomplete="current-password"></div><div class="field"><label for="hmMobile">'+T("నమోదిత మొబైల్ నంబర్","Registered Mobile Number")+'</label><input id="hmMobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"></div><button class="btn full role-login-submit" id="activateHmNow">'+T("Verify & Activate","Verify & Activate")+'</button>';
+    panel.querySelector("#activateHmNow").onclick=async()=>{
+     const email=panel.querySelector("#hmEmail").value.trim(),password=panel.querySelector("#hmPassword").value,mobile=panel.querySelector("#hmMobile").value.replace(/\D/g,"");
+     if(!email||!password||!/^[0-9]{10}$/.test(mobile)){show(T("Email, Password మరియు సరైన మొబైల్ నంబర్ నమోదు చేయండి.","Enter your email, password and a valid mobile number."),"warning");return;}
+     const b=panel.querySelector("#activateHmNow");b.disabled=true;b.textContent=T("ధృవీకరిస్తోంది…","Verifying…");
+     try{await authenticateHeadMaster(email,password);const result=await enrollHeadMasterPin(mobile);showFirstPinSetup(result.loginId,result.temporaryPin,"headmaster");}
+     catch(e){show(e?.code?.includes("already-exists")?T("ఈ మొబైల్ నంబర్‌కు PIN Login ఇప్పటికే Activeలో ఉంది. సాధారణ Login ఉపయోగించండి.","PIN login is already active for this mobile number. Use the regular login."):safeError(e));b.disabled=false;b.textContent=T("Verify & Activate","Verify & Activate");}
+    };
+   };
+  }
+
   main.querySelector("#loginGo").onclick=async()=>{
    clear();
-   const id=main.querySelector("#loginId").value.trim(),password=main.querySelector("#loginPin").value;
-   if(!id||!password){show(T("దయచేసి అవసరమైన వివరాలు నమోదు చేయండి.","Please enter the required details."),"warning");return}
-   if(!isHm){await runPinLogin();return}
-   const b=main.querySelector("#loginGo");b.disabled=true;b.textContent=T("ధృవీకరిస్తోంది…","Verifying…");
-   try{
-    const result=await authenticateHeadMaster(id,password);state.loginAttempts={};state.headMasterProfile=result.profile;state.authenticated=true;
-    localStorage.setItem("gim_role","hm");localStorage.setItem("gim_authenticated","true");state.view="dashboard";render();
-   }catch(e){show(safeError(e));b.disabled=false;b.textContent=T("ప్రవేశించండి","Sign In")}
-  };
+   const id=main.querySelector("#loginId").value.trim(),pin=main.querySelector("#loginPin").value;
+   if(!id||!/^[0-9]{4}$/.test(pin)){show(T("సరైన ID మరియు 4 అంకెల PIN నమోదు చేయండి.","Enter a valid ID and 4-digit PIN."),"warning");return;}
+   if(isHm&&!/^[0-9]{10}$/.test(id)){show(T("సరైన 10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి.","Enter a valid 10-digit mobile number."),"warning");return;}
+   await runPinLogin();
+  };;
   for(const input of main.querySelectorAll("#loginId,#loginPin"))input.addEventListener("keydown",e=>{if(e.key==="Enter")main.querySelector("#loginGo")?.click()});
  }
  return {render:login};
