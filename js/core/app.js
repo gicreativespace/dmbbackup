@@ -1,7 +1,4 @@
 import { APP_CONFIG } from "../../config/school-config.js";
-import { auth, db } from "../firebase-client.js";
-import { onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
-import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 import { showTributeSplash } from "../shared/tribute-splash.js";
 import { translationPairs } from "../shared/translations.js";
 import { roleNames, roleMeta, modules } from "../shared/role-config.js";
@@ -9,7 +6,7 @@ import { authenticateHeadMaster, renderSuperAdminLogin, renderSuperAdminDashboar
 import { createAlumniSponsorSection } from "../sections/alumni-sponsor/alumni-sponsor-section.js";
 import { createParentSection } from "../sections/parent/parent-section.js";
 import { createModulePage } from "../modules/module-page.js";
-import { createLoginScreen } from "../shared/login-screen.js?v=20261203-pin-login-02";
+import { createLoginScreen } from "../shared/login-screen.js?v=20261203-login-reset-01";
 import { createDashboardScreen } from "../shared/dashboard-screen.js";
 import { createAccountScreens } from "../shared/account-screens.js";
 import { createFooterController } from "../shared/footer.js";
@@ -149,6 +146,7 @@ function setupFooter(){footerController.setup();}
 function toast(msg){const el=document.createElement("div");el.className="toast";el.textContent=translateValue(msg);document.body.append(el);setTimeout(()=>el.remove(),2400)}
 function escapeHtml(s=""){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function render(){
+ if(!["welcome","login"].includes(state.view)) state.view=state.role?"login":"welcome";
  document.querySelector("#appName").textContent="BVR · CVPMR · DNR";
  document.querySelector("#tagline").textContent="DIGITAL MANA BADI";
  const theme=document.querySelector("#themeToggle");theme.textContent=state.theme==="light"?"☾":"☀";
@@ -175,71 +173,5 @@ const navigationController = createNavigationController({state,render});
 
 setupFooter();setupBottomNavigation();updateBottomNavigation();
 
-let authRestoreChecked = false;
-onAuthStateChanged(auth, async user => {
- if (!authRestoreChecked) {
-  authRestoreChecked = true;
-  if (!user) {
-   localStorage.removeItem("gim_role");
-   localStorage.removeItem("gim_authenticated");
-   return;
-  }
-  try {
-   const token = await getIdTokenResult(user);
-   const loginRole = token.claims.loginRole;
-   if (loginRole === "teacher" || loginRole === "parent" || loginRole === "headmaster") {
-    if (loginRole === "headmaster") {
-     const hmSnap = await getDoc(doc(db, "platformAdmins", user.uid));
-     const hmProfile = hmSnap.exists() ? hmSnap.data() : null;
-     if (!hmProfile || hmProfile.role !== "HEAD_MASTER" || hmProfile.status !== "active") {
-      await signOut(auth);
-      localStorage.removeItem("gim_role");
-      localStorage.removeItem("gim_authenticated");
-      return;
-     }
-     state.role = "hm";
-     state.headMasterProfile = { ...hmProfile, uid: user.uid };
-    } else {
-     state.role = loginRole;
-    }
-    state.authenticated = true;
-    state.userProfile = { role: loginRole, uid: user.uid, loginId: token.claims.loginId || "" };
-    state.view = "dashboard";
-    localStorage.setItem("gim_role", state.role);
-    localStorage.setItem("gim_authenticated", "true");
-   } else if (savedAuth && (savedRole === "hm" || savedRole === "superadmin")) {
-    const profileSnap = await getDoc(doc(db, "platformAdmins", user.uid));
-    const profile = profileSnap.exists() ? profileSnap.data() : null;
-    const expectedRole = savedRole === "hm" ? "HEAD_MASTER" : "GI_SUPER_ADMIN";
-    if (profile && profile.role === expectedRole && profile.status === "active") {
-     state.role = savedRole;
-     state.authenticated = true;
-     state.view = "dashboard";
-     if (savedRole === "hm") state.headMasterProfile = { ...profile, uid: user.uid };
-     else state.superAdminProfile = { uid: user.uid, email: user.email, role: expectedRole };
-    } else {
-     localStorage.removeItem("gim_role");
-     localStorage.removeItem("gim_authenticated");
-    }
-   } else {
-    localStorage.removeItem("gim_role");
-    localStorage.removeItem("gim_authenticated");
-   }
-  } catch {
-   localStorage.removeItem("gim_role");
-   localStorage.removeItem("gim_authenticated");
-  }
-  render();
-  return;
- }
- if (!user && state.authenticated) {
-  state.authenticated = false;
-  state.role = null;
-  state.view = "welcome";
-  localStorage.removeItem("gim_role");
-  localStorage.removeItem("gim_authenticated");
-  render();
- }
-});
-
+// Login reset mode: do not restore old sessions or open dashboards.
 showTributeSplash(render, 2000);
