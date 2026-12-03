@@ -53,7 +53,7 @@ export function createLoginScreen({main,state,T,roleNames,roleMeta,iconSvg,rende
    if(state.role==="hm"){
     const b=main.querySelector("#loginGo");b.disabled=true;b.textContent=T("ధృవీకరిస్తోంది…","Verifying…");
     try{const result=await authenticateHeadMaster(id,pin);state.loginAttempts.hm=0;state.headMasterProfile=result.profile;state.authenticated=true;localStorage.setItem("gim_role","hm");localStorage.setItem("gim_authenticated","true");state.view="dashboard";render()}
-    catch(e){show(errorText(e,"hm"));b.disabled=false;b.textContent=T("సురక్షితంగా ప్రవేశించండి","Secure Login")}
+    catch(e){const diagnostic=e?.code||({HM_EMAIL_NOT_VERIFIED:"HM_EMAIL_NOT_VERIFIED",HM_PROFILE_MISSING:"HM_PROFILE_MISSING",HM_PROFILE_INACTIVE:"HM_PROFILE_INACTIVE"}[e?.message])||"UNKNOWN_ERROR";show(errorText(e,"hm")+" (Error: "+String(diagnostic).replace(/[^a-zA-Z0-9_./-]/g,"").slice(0,80)+")");b.disabled=false;b.textContent=T("సురక్షితంగా ప్రవేశించండి","Secure Login")}
     return;
    }
    if(state.role==="teacher"){
