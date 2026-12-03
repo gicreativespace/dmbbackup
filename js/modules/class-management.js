@@ -13,7 +13,7 @@ function currentAcademicYear() {
   return `${start}-${String(start + 1).slice(-2)}`;
 }
 
-export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml = safe }) {
+export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml = safe, render }) {
   const profile = state.headMasterProfile || {};
   const schoolId = String(profile.schoolId || "").trim();
   const defaultYear = String(profile.school?.academicYear || APP_CONFIG.academicYear || currentAcademicYear());
@@ -70,8 +70,8 @@ export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml =
   }
 
   function renderDashboard() {
-    if (typeof state.render === "function") state.render();
-    else document.dispatchEvent(new CustomEvent("dmb:render-dashboard"));
+    state.view = "dashboard";
+    render();
   }
 
   async function loadClasses() {
