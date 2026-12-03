@@ -3,7 +3,7 @@
 
 export function createLoginScreen({
   main, state, T, roleNames, render, APP_CONFIG,
-  authenticateHeadMaster, sendPortalPasswordReset
+  authenticateHeadMaster, sendPortalPasswordReset, sendHeadMasterVerification
 }) {
   const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -36,6 +36,7 @@ export function createLoginScreen({
                 '<div class="field"><label for="hmEmail">' + T("నమోదిత ఇమెయిల్","Registered Email") + '</label><input id="hmEmail" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="' + T("మీ ఇమెయిల్ నమోదు చేయండి","Enter your email address") + '" required></div>' +
                 '<div class="field"><label for="hmPassword">' + T("పాస్‌వర్డ్","Password") + '</label><input id="hmPassword" name="password" type="password" autocomplete="current-password" placeholder="' + T("మీ పాస్‌వర్డ్ నమోదు చేయండి","Enter your password") + '" required></div>' +
                 '<button class="btn full role-login-submit" id="hmSignIn" type="submit">' + T("ప్రవేశించండి","Sign In") + '</button>' +
+                '<div class="link-row"><button type="button" class="text-link" id="hmResendVerification">' + T("ధృవీకరణ ఇమెయిల్ మళ్లీ పంపండి","Resend Verification Email") + '</button></div>' +
                 '<div class="link-row"><button type="button" class="text-link" id="hmForgotPassword">' + T("పాస్‌వర్డ్ మర్చిపోయారా?","Forgot Password?") + '</button></div>' +
               '</form>'
             : '<div class="role-login-alert" role="status">' +
@@ -121,6 +122,48 @@ export function createLoginScreen({
         submit.textContent = T("ప్రవేశించండి","Sign In");
       }
     });
+
+    main.querySelector("#hmResendVerification").onclick = async () => {
+      clearMessage();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        showMessage(T("ముందుగా సరైన నమోదిత ఇమెయిల్ నమోదు చేయండి.","Enter your registered email address first."), "warning");
+        emailInput.focus();
+        return;
+      }
+      if (!password) {
+        showMessage(T("ధృవీకరణ లింక్ పంపడానికి మీ ప్రస్తుత పాస్‌వర్డ్ నమోదు చేయండి.","Enter your current password to send the verification link."), "warning");
+        passwordInput.focus();
+        return;
+      }
+      const button = main.querySelector("#hmResendVerification");
+      button.disabled = true;
+      button.textContent = T("పంపిస్తోంది…","Sending…");
+      try {
+        const result = await sendHeadMasterVerification(email, password);
+        showMessage(
+          result.alreadyVerified
+            ? T("ఈ ఇమెయిల్ ఇప్పటికే ధృవీకరించబడింది. ఇప్పుడు Login చేయండి.","This email is already verified. You can sign in now.")
+            : T("ధృవీకరణ లింక్ మీ ఇమెయిల్‌కు పంపబడింది. Inbox లేదా Spam పరిశీలించండి.","A verification link has been sent. Check your Inbox or Spam folder."),
+          "success"
+        );
+      } catch (error) {
+        const message = String(error?.message || "");
+        if (error?.code === "auth/invalid-credential" || error?.code === "auth/wrong-password") {
+          showMessage(T("పాస్‌వర్డ్ సరిపోలలేదు. మళ్లీ పరిశీలించండి.","The password is incorrect. Please check it and try again."));
+        } else if (message.includes("HM_PROFILE_MISSING") || message.includes("HM_PROFILE_INACTIVE")) {
+          showMessage(T("ఈ ఖాతాకు Active Head Master అనుమతి లేదు.","This account does not have active Head Master authorization."));
+        } else if (error?.code === "auth/too-many-requests") {
+          showMessage(T("చాలా ప్రయత్నాలు జరిగాయి. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.","Too many attempts. Please try again later."));
+        } else {
+          showMessage(T("ధృవీకరణ ఇమెయిల్ పంపలేకపోయాము. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.","Could not send the verification email. Please try again shortly."));
+        }
+      } finally {
+        button.disabled = false;
+        button.textContent = T("ధృవీకరణ ఇమెయిల్ మళ్లీ పంపండి","Resend Verification Email");
+      }
+    };
 
     main.querySelector("#hmForgotPassword").onclick = async () => {
       clearMessage();
