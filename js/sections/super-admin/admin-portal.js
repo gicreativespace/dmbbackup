@@ -1,10 +1,26 @@
 import {auth,db} from "../../firebase-client.js";
-import {signInWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import {signInWithEmailAndPassword,sendPasswordResetEmail,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import {collection,addDoc,getDoc,getDocs,doc,setDoc,updateDoc,serverTimestamp,query,orderBy,limit} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const errMsg=e=>{const c=e?.code||"";if(c.includes("invalid-credential")||c.includes("user-not-found")||c.includes("wrong-password"))return "Email లేదా Password సరిపోలలేదు.";if(c.includes("too-many-requests"))return "చాలా ప్రయత్నాలు జరిగాయి. భద్రత కోసం కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.";if(c.includes("network-request-failed")||c.includes("unavailable"))return "ఇంటర్నెట్ కనెక్షన్‌ను పరిశీలించి మళ్లీ ప్రయత్నించండి.";if(c.includes("user-disabled"))return "ఈ ఖాతా నిలిపివేయబడింది. GI Support‌ను సంప్రదించండి.";return "ప్రస్తుతం Login సాధ్యం కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.";};
 export async function signOutPortal(){if(auth.currentUser)await signOut(auth);}
 export async function sendPortalPasswordReset(email){if(!email)throw new Error("Email is required.");return sendPasswordResetEmail(auth,email.trim());}
+export async function sendHeadMasterVerification(email,password){
+ if(!email||!password)throw new Error("Email and password are required.");
+ let cred;
+ try{
+  cred=await signInWithEmailAndPassword(auth,email.trim(),password);
+  const profileSnap=await getDoc(doc(db,"platformAdmins",cred.user.uid));
+  if(!profileSnap.exists())throw new Error("HM_PROFILE_MISSING");
+  const profile=profileSnap.data();
+  if(profile.role!=="HEAD_MASTER"||profile.status!=="active"||String(profile.email||"").trim().toLowerCase()!==String(cred.user.email||"").trim().toLowerCase())throw new Error("HM_PROFILE_INACTIVE");
+  if(cred.user.emailVerified)return {alreadyVerified:true};
+  await sendEmailVerification(cred.user);
+  return {alreadyVerified:false};
+ }finally{
+  if(cred?.user){try{await signOut(auth);}catch{}}
+ }
+}
 export async function authenticateHeadMaster(email,password){
  let cred;
  try{
