@@ -95,10 +95,11 @@ export function createLoginScreen({
         state.authenticated = true;
         state.headMasterProfile = result.profile;
         state.userProfile = { role: "headmaster", uid: result.profile.uid, email: result.profile.email || email };
-        state.view = "dashboard";
-        localStorage.setItem("gim_role", "hm");
-        localStorage.setItem("gim_authenticated", "true");
-        render();
+        state.view = "login";
+        passwordInput.value = "";
+        showMessage(T("ప్రధానోపాధ్యాయుల Login విజయవంతమైంది. తదుపరి దశలో Dashboard రూపొందిస్తాము.","Head Master login successful. We will build the dashboard in the next step."), "success");
+        submit.disabled = true;
+        submit.textContent = T("Login విజయవంతమైంది","Login Successful");
       } catch (error) {
         const code = error?.code || "";
         let message = T("ప్రవేశం సాధ్యం కాలేదు. వివరాలు పరిశీలించి మళ్లీ ప్రయత్నించండి.","Unable to sign in. Check your details and try again.");
