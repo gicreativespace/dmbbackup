@@ -1,4 +1,7 @@
 import { APP_CONFIG } from "../../config/school-config.js";
+import { auth, db } from "../firebase-client.js";
+import { onAuthStateChanged, getIdTokenResult } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 import { showTributeSplash } from "../shared/tribute-splash.js";
 import { translationPairs } from "../shared/translations.js";
 import { roleNames, roleMeta, modules } from "../shared/role-config.js";
@@ -29,18 +32,9 @@ const roleDashboardIntro = {
 
 const savedRole = localStorage.getItem("gim_role") || null;
 const savedAuth = localStorage.getItem("gim_authenticated") === "true";
-// Browser-local preview flags are not authentication. Discard legacy Teacher,
-// Parent and Community preview sessions instead of restoring protected dashboards.
-const stalePreviewSession = savedAuth && ["teacher","parent","community"].includes(savedRole);
-if (stalePreviewSession) {
-  localStorage.removeItem("gim_role");
-  localStorage.removeItem("gim_authenticated");
-}
-const restoredRole = stalePreviewSession ? null : savedRole;
 const state = {
-  role: restoredRole === "superadmin" ? null : restoredRole, authenticated: Boolean(restoredRole && savedAuth && !["hm","superadmin"].includes(restoredRole)),
-  view: restoredRole && savedAuth && !["hm","superadmin"].includes(restoredRole) ? "dashboard" : restoredRole && restoredRole !== "superadmin" ? "login" : "welcome", module: null,
-  superAdminProfile: null, headMasterProfile: null,
+  role: null, authenticated: false, view: "welcome", module: null,
+  superAdminProfile: null, headMasterProfile: null, userProfile: null,
   theme: localStorage.getItem("gim_theme") || "light",
   lang: localStorage.getItem("gim_lang") || "te",
   selectedDate: 17, selectedMonth: 10, selectedYear: 2026, linkedStudent: null, parentLinked: false, communityType: null
@@ -180,4 +174,59 @@ const footerController = createFooterController({state,T,render});
 const navigationController = createNavigationController({state,render});
 
 setupFooter();setupBottomNavigation();updateBottomNavigation();
+
+let authRestoreChecked = false;
+onAuthStateChanged(auth, async user => {
+ if (!authRestoreChecked) {
+  authRestoreChecked = true;
+  if (!user) {
+   localStorage.removeItem("gim_role");
+   localStorage.removeItem("gim_authenticated");
+   return;
+  }
+  try {
+   const token = await getIdTokenResult(user);
+   const loginRole = token.claims.loginRole;
+   if (loginRole === "teacher" || loginRole === "parent") {
+    state.role = loginRole;
+    state.authenticated = true;
+    state.userProfile = { role: loginRole, uid: user.uid, loginId: token.claims.loginId || "" };
+    state.view = "dashboard";
+    localStorage.setItem("gim_role", loginRole);
+    localStorage.setItem("gim_authenticated", "true");
+   } else if (savedAuth && (savedRole === "hm" || savedRole === "superadmin")) {
+    const profileSnap = await getDoc(doc(db, "platformAdmins", user.uid));
+    const profile = profileSnap.exists() ? profileSnap.data() : null;
+    const expectedRole = savedRole === "hm" ? "HEAD_MASTER" : "GI_SUPER_ADMIN";
+    if (profile && profile.role === expectedRole && profile.status === "active") {
+     state.role = savedRole;
+     state.authenticated = true;
+     state.view = "dashboard";
+     if (savedRole === "hm") state.headMasterProfile = { ...profile, uid: user.uid };
+     else state.superAdminProfile = { uid: user.uid, email: user.email, role: expectedRole };
+    } else {
+     localStorage.removeItem("gim_role");
+     localStorage.removeItem("gim_authenticated");
+    }
+   } else {
+    localStorage.removeItem("gim_role");
+    localStorage.removeItem("gim_authenticated");
+   }
+  } catch {
+   localStorage.removeItem("gim_role");
+   localStorage.removeItem("gim_authenticated");
+  }
+  render();
+  return;
+ }
+ if (!user && state.authenticated) {
+  state.authenticated = false;
+  state.role = null;
+  state.view = "welcome";
+  localStorage.removeItem("gim_role");
+  localStorage.removeItem("gim_authenticated");
+  render();
+ }
+});
+
 showTributeSplash(render, 2000);
