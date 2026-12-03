@@ -1,10 +1,15 @@
 import { renderCalendarMarkup } from "./calendar.js";
 import { renderMidDayMealMarkup } from "./mid-day-meal.js";
 import { renderPosterStudioMarkup, setupPosterStudio } from "./poster-studio.js";
+import { renderClassManagement } from "./class-management.js";
 
 export function createModulePage({main,state,T,APP_CONFIG,escapeHtml,render,alumniSponsorSection}) {
 function modulePage(){
  const title=state.module||"Module";
+ if(title==="Class Management"){
+  renderClassManagement({main,state,T,APP_CONFIG,escapeHtml,render});
+  return;
+ }
  const cfg={
  "Attendance":["హాజరు నిర్వహణ","ఉదయం / సాయంత్రం Attendance","HM సవరణల ఆమోదం మరియు Audit History","తరగతి వారీగా హాజరు నివేదికలు"],
  "Teachers":["ఉపాధ్యాయుల జాబితా","కొత్త ఉపాధ్యాయుడిని చేర్చండి","ప్రొఫైల్ మరియు కేటాయించిన తరగతులు"],
@@ -44,10 +49,9 @@ function modulePage(){
  <div class="demo-note">ఇది Frontend Preview. నిజమైన School Data, Authentication, Approval Writes ఇంకా Firebaseతో అనుసంధానం కాలేదు.</div></section>`;
  document.querySelector("#moduleBack").onclick=()=>{state.view="dashboard";render()};
  main.querySelectorAll("[data-day]").forEach(b=>b.onclick=()=>{state.selectedDate=Number(b.dataset.day);render()});
-  const prev=main.querySelector("#calendarPrev"),next=main.querySelector("#calendarNext");
-  if(prev)prev.onclick=()=>{state.selectedMonth--;if(state.selectedMonth<0){state.selectedMonth=11;state.selectedYear--}state.selectedDate=1;render()};
-  if(next)next.onclick=()=>{state.selectedMonth++;if(state.selectedMonth>11){state.selectedMonth=0;state.selectedYear++}state.selectedDate=1;render()};
-  
+ const prev=main.querySelector("#calendarPrev"),next=main.querySelector("#calendarNext");
+ if(prev)prev.onclick=()=>{state.selectedMonth--;if(state.selectedMonth<0){state.selectedMonth=11;state.selectedYear--}state.selectedDate=1;render()};
+ if(next)next.onclick=()=>{state.selectedMonth++;if(state.selectedMonth>11){state.selectedMonth=0;state.selectedYear++}state.selectedDate=1;render()};
  setupPosterStudio();
  alumniSponsorSection.bindCommunityModuleActions();
 }
