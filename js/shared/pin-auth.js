@@ -18,7 +18,12 @@ export async function finishFirstPinSetup(role, loginId, temporaryPin, newPin) {
   return response.data;
 }
 
-export async function createPinAccount(details) {\n  const response = await createCall(details);\n  return response.data;\n}\n\nexport async function activatePinSession(customToken) {
+export async function createPinAccount(details) {
+  const response = await createCall(details);
+  return response.data;
+}
+
+export async function activatePinSession(customToken) {
   if (!customToken) throw new Error("AUTH_TOKEN_MISSING");
   return signInWithCustomToken(auth, customToken);
 }
