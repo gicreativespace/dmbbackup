@@ -157,9 +157,25 @@ exports.createPinAccount = onCall({ region: REGION, maxInstances: 5 }, async req
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     };
     if (role === "parent") account.studentId = studentId;
-    await db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId)).create(account);
+    const accountRef = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
+    const studentLinkRef = role === "parent" ? db.collection("parentStudentLinks").doc(studentId) : null;
+    await db.runTransaction(async tx => {
+      if (studentLinkRef) {
+        const link = await tx.get(studentLinkRef);
+        if (link.exists) throw new HttpsError("already-exists", "A parent account is already linked to this student.");
+      }
+      tx.create(accountRef, account);
+      if (studentLinkRef) {
+        tx.create(studentLinkRef, {
+          uid: user.uid, loginId, status: "active",
+          createdBy: request.auth.uid,
+          createdAt: admin.firestore.FieldValue.serverTimestamp()
+        });
+      }
+    });
   } catch (error) {
     if (user?.uid) await auth.deleteUser(user.uid).catch(() => {});
+    if (error instanceof HttpsError) throw error;
     throw new HttpsError("internal", "Could not create the login account.");
   }
   return { role, loginId, temporaryPin, displayName };
