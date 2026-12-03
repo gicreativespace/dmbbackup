@@ -1,6 +1,6 @@
 import { APP_CONFIG } from "../../config/school-config.js";
 import { auth, db } from "../firebase-client.js";
-import { onAuthStateChanged, getIdTokenResult } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { doc, getDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 import { showTributeSplash } from "../shared/tribute-splash.js";
 import { translationPairs } from "../shared/translations.js";
@@ -187,12 +187,25 @@ onAuthStateChanged(auth, async user => {
   try {
    const token = await getIdTokenResult(user);
    const loginRole = token.claims.loginRole;
-   if (loginRole === "teacher" || loginRole === "parent") {
-    state.role = loginRole;
+   if (loginRole === "teacher" || loginRole === "parent" || loginRole === "headmaster") {
+    if (loginRole === "headmaster") {
+     const hmSnap = await getDoc(doc(db, "platformAdmins", user.uid));
+     const hmProfile = hmSnap.exists() ? hmSnap.data() : null;
+     if (!hmProfile || hmProfile.role !== "HEAD_MASTER" || hmProfile.status !== "active") {
+      await signOut(auth);
+      localStorage.removeItem("gim_role");
+      localStorage.removeItem("gim_authenticated");
+      return;
+     }
+     state.role = "hm";
+     state.headMasterProfile = { ...hmProfile, uid: user.uid };
+    } else {
+     state.role = loginRole;
+    }
     state.authenticated = true;
     state.userProfile = { role: loginRole, uid: user.uid, loginId: token.claims.loginId || "" };
     state.view = "dashboard";
-    localStorage.setItem("gim_role", loginRole);
+    localStorage.setItem("gim_role", state.role);
     localStorage.setItem("gim_authenticated", "true");
    } else if (savedAuth && (savedRole === "hm" || savedRole === "superadmin")) {
     const profileSnap = await getDoc(doc(db, "platformAdmins", user.uid));
