@@ -7,6 +7,7 @@ const functions = getFunctions(getApp(), "asia-south1");
 const loginCall = httpsCallable(functions, "loginWithPin");
 const setupCall = httpsCallable(functions, "completePinSetup");
 const createCall = httpsCallable(functions, "createPinAccount");
+const enrollHeadMasterCall = httpsCallable(functions, "enrollHeadMasterPin");
 
 export async function signInWithRolePin(role, loginId, pin) {
   const response = await loginCall({ role, loginId, pin });
@@ -15,6 +16,11 @@ export async function signInWithRolePin(role, loginId, pin) {
 
 export async function finishFirstPinSetup(role, loginId, temporaryPin, newPin) {
   const response = await setupCall({ role, loginId, temporaryPin, newPin });
+  return response.data;
+}
+
+export async function enrollHeadMasterPin(mobile) {
+  const response = await enrollHeadMasterCall({ mobile });
   return response.data;
 }
 
