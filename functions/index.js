@@ -54,11 +54,11 @@ async function activeHeadMaster(uid) {
   return snap.exists && snap.data().role === "HEAD_MASTER" && snap.data().status === "active";
 }
 function assertPinRole(role) {
-  if (!["teacher", "parent"].includes(role)) throw new HttpsError("invalid-argument", "Unsupported login role.");
+  if (!["headmaster", "teacher", "parent"].includes(role)) throw new HttpsError("invalid-argument", "Unsupported login role.");
 }
 function tokenFor(account, role, loginId) {
   return auth.createCustomToken(account.uid, {
-    role: role === "teacher" ? "TEACHER" : "PARENT",
+    role: role === "headmaster" ? "HEAD_MASTER" : role === "teacher" ? "TEACHER" : "PARENT",
     loginRole: role,
     loginId
   });
@@ -79,6 +79,7 @@ exports.loginWithPin = onCall({ region: REGION, maxInstances: 10 }, async reques
     throw new HttpsError("failed-precondition", "Account is not active.");
   }
   if (!matches(pin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid login details.");
+  if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
   await clearAttempts(rateRef);
   if (account.mustChangePin === true) return { requiresPinSetup: true };
   return { requiresPinSetup: false, customToken: await tokenFor(account, role, loginId) };
@@ -103,6 +104,7 @@ exports.completePinSetup = onCall({ region: REGION, maxInstances: 10 }, async re
       throw new HttpsError("failed-precondition", "PIN setup is not available for this account.");
     }
     if (!matches(temporaryPin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid temporary PIN.");
+    if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
     const next = pinPair(newPin);
     tx.update(ref, {
       pinSalt: next.salt,
@@ -115,10 +117,31 @@ exports.completePinSetup = onCall({ region: REGION, maxInstances: 10 }, async re
   });
   await clearAttempts(rateRef);
   return { customToken: await auth.createCustomToken(result.uid, {
-    role: role === "teacher" ? "TEACHER" : "PARENT",
+    role: role === "headmaster" ? "HEAD_MASTER" : role === "teacher" ? "TEACHER" : "PARENT",
     loginRole: role,
     loginId
   }) };
+});
+
+
+exports.enrollHeadMasterPin = onCall({ region: REGION, maxInstances: 5 }, async request => {
+  const uid = request.auth?.uid;
+  if (!uid || !(await activeHeadMaster(uid))) {
+    throw new HttpsError("permission-denied", "Only an active Head Master can activate PIN login.");
+  }
+  const mobile = String(request.data?.mobile || "").replace(/\D/g, "").slice(-10);
+  if (!/^[0-9]{10}$/.test(mobile)) throw new HttpsError("invalid-argument", "Enter a valid 10-digit mobile number.");
+  const ref = db.collection(ACCOUNT_COLLECTION).doc(accountKey("headmaster", mobile));
+  if ((await ref.get()).exists) throw new HttpsError("already-exists", "PIN login is already activated.");
+  const temporaryPin = String(crypto.randomInt(1000, 10000));
+  const hashed = pinPair(temporaryPin);
+  await ref.create({
+    uid, role: "headmaster", loginId: mobile, mobile,
+    pinSalt: hashed.salt, pinHash: hashed.hash,
+    mustChangePin: true, status: "active",
+    createdBy: uid, createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  return { loginId: mobile, temporaryPin };
 });
 
 exports.createPinAccount = onCall({ region: REGION, maxInstances: 5 }, async request => {
