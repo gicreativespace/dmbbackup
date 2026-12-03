@@ -127,7 +127,7 @@ export function createLoginScreen({
       clearMessage();
       const email = emailInput.value.trim();
       const password = passwordInput.value;
-      if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         showMessage(T("ముందుగా సరైన నమోదిత ఇమెయిల్ నమోదు చేయండి.","Enter your registered email address first."), "warning");
         emailInput.focus();
         return;
