@@ -6,7 +6,7 @@ import { authenticateHeadMaster, sendPortalPasswordReset, sendHeadMasterVerifica
 import { createAlumniSponsorSection } from "../sections/alumni-sponsor/alumni-sponsor-section.js";
 import { createParentSection } from "../sections/parent/parent-section.js";
 import { createModulePage } from "../modules/module-page.js";
-import { createLoginScreen } from "../shared/login-screen.js?v=20261203-hm-resend-verification-02";
+import { createLoginScreen } from "../shared/login-screen.js?v=20261203-hm-resend-verification-03";
 import { createDashboardScreen } from "../shared/dashboard-screen.js";
 import { createAccountScreens } from "../shared/account-screens.js";
 import { createFooterController } from "../shared/footer.js";
