@@ -2,10 +2,13 @@ import { renderCalendarMarkup } from "./calendar.js";
 import { renderMidDayMealMarkup } from "./mid-day-meal.js";
 import { renderPosterStudioMarkup, setupPosterStudio } from "./poster-studio.js";
 import { renderClassManagement } from "./class-management.js";
+import { renderLoginAccountManagement } from "./login-account-management.js";
 
 export function createModulePage({main,state,T,APP_CONFIG,escapeHtml,render,alumniSponsorSection}) {
 function modulePage(){
  const title=state.module||"Module";
+ if(title==="Teachers") { renderLoginAccountManagement({main,state,T,role:"teacher"}); return; }
+ if(title==="Students") { renderLoginAccountManagement({main,state,T,role:"parent"}); return; }
  if(title==="Class Management"){
   renderClassManagement({main,state,T,APP_CONFIG,escapeHtml,render});
   return;
