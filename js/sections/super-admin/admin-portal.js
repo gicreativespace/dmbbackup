@@ -14,7 +14,7 @@ export async function authenticateHeadMaster(email,password){
   if(!s.exists())throw new Error("HM_PROFILE_MISSING");
   const profile=s.data();
   if(profile.role!=="HEAD_MASTER"||String(profile.email||"").trim().toLowerCase()!==String(cred.user.email||"").trim().toLowerCase()||profile.status!=="active")throw new Error("HM_PROFILE_INACTIVE");
-  return {profile:{...profile,schoolId:String(profile.schoolId||"").trim()||null,uid}};
+  return {profile:{...profile,uid}};
  }catch(error){
   if(cred?.user){try{await signOut(auth);}catch{}}
   throw error;
@@ -149,7 +149,7 @@ export async function renderSuperAdminDashboard(main,admin,{onLogout}){
   box.innerHTML=entries.length?entries.map(item=>{
    const rawAction=String(item.action||"Platform activity").replaceAll("_"," ").toLowerCase();
    const action=currentLang()==="te"?({login:"లాగిన్",logout:"లాగ్‌అవుట్",app_enabled:"యాప్ ప్రారంభం",app_disabled:"యాప్ నిలిపివేత",password_reset:"పాస్‌వర్డ్ రీసెట్",admin_action:"అడ్మిన్ చర్య"})[rawAction]||rawAction:rawAction;
-   const subject=item.email||item.schoolName||item.schoolId||"Platform";
+   const subject=item.email||item.schoolName||"Platform";
    let when="";
    try{if(item.createdAt?.toDate)when=item.createdAt.toDate().toLocaleString(currentLang()==="te"?"te-IN":"en-IN",{dateStyle:"medium",timeStyle:"short"});}catch{}
    return '<article class="gi-admin-audit-item"><span class="gi-admin-audit-dot" aria-hidden="true">✓</span><div class="gi-admin-audit-copy"><strong>'+safe(action)+'</strong><span>'+safe(subject)+(when?" · "+safe(when):"")+'</span></div></article>';
