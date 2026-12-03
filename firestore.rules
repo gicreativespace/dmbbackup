@@ -3,16 +3,16 @@ service cloud.firestore {
  match /databases/{database}/documents {
   function signedIn(){return request.auth != null;}
   function adminPath(){return /databases/$(database)/documents/platformAdmins/$(request.auth.uid);}
-  function currentAdmin(){return signedIn() && exists(adminPath()) ? get(adminPath()).data : {};}
-  function isSuperAdmin(){return signedIn() && exists(adminPath()) && currentAdmin().role=="GI_SUPER_ADMIN" && currentAdmin().status=="active";}
-  function hmPath(){return /databases/$(database)/documents/platformAdmins/$(request.auth.uid);}
-  function isActiveHeadMasterFor(schoolId){
-   return signedIn()
-    && exists(hmPath())
-    && get(hmPath()).data.role=="HEAD_MASTER"
-    && get(hmPath()).data.status=="active"
-    && get(hmPath()).data.email==request.auth.token.email
-    && get(hmPath()).data.schoolId==schoolId;
+  function isSuperAdmin(){
+   return signedIn() && exists(adminPath())
+    && get(adminPath()).data.role=="GI_SUPER_ADMIN"
+    && get(adminPath()).data.status=="active";
+  }
+  function isActiveHeadMaster(){
+   return signedIn() && exists(adminPath())
+    && get(adminPath()).data.role=="HEAD_MASTER"
+    && get(adminPath()).data.status=="active"
+    && get(adminPath()).data.email==request.auth.token.email;
   }
   match /platformAdmins/{adminUid}{
    allow get: if signedIn() && request.auth.uid==adminUid;
@@ -20,17 +20,16 @@ service cloud.firestore {
   }
   match /schools/{schoolId}{
    allow read,write: if isSuperAdmin();
-   allow get: if isActiveHeadMasterFor(schoolId);
    allow list: if false;
+   allow get: if isActiveHeadMaster();
   }
   match /headMasters/{headMasterUid}{
    allow read: if isSuperAdmin() || (signedIn() && request.auth.uid==headMasterUid);
    allow write: if isSuperAdmin();
   }
   match /classes/{classId}{
-   allow get, list: if signedIn() && isActiveHeadMasterFor(resource.data.schoolId);
-   allow create: if signedIn()
-    && isActiveHeadMasterFor(request.resource.data.schoolId)
+   allow get, list: if isActiveHeadMaster();
+   allow create: if isActiveHeadMaster()
     && request.resource.data.classLevel is int
     && request.resource.data.classLevel in [1,2,3,4,5]
     && request.resource.data.section is string
@@ -39,9 +38,7 @@ service cloud.firestore {
     && request.resource.data.academicYear.matches('^[0-9]{4}-[0-9]{2}$')
     && request.resource.data.status=="active"
     && request.resource.data.createdBy==request.auth.uid;
-   allow update: if signedIn()
-    && isActiveHeadMasterFor(resource.data.schoolId)
-    && request.resource.data.schoolId==resource.data.schoolId
+   allow update: if isActiveHeadMaster()
     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","updatedAt"])
     && request.resource.data.status in ["active","inactive"];
    allow delete: if false;
