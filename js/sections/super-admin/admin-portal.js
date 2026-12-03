@@ -6,18 +6,18 @@ const errMsg=e=>{const c=e?.code||"";if(c.includes("invalid-credential")||c.incl
 export async function signOutPortal(){if(auth.currentUser)await signOut(auth);}
 export async function sendPortalPasswordReset(email){if(!email)throw new Error("Email is required.");return sendPasswordResetEmail(auth,email.trim());}
 export async function authenticateHeadMaster(email,password){
- const cred=await signInWithEmailAndPassword(auth,email,password);
+ let cred;
  try{
-  if(!cred.user.emailVerified)throw Error("దయచేసి మీ అధికారిక Emailను ముందుగా Verify చేయండి.");
+  cred=await signInWithEmailAndPassword(auth,email.trim(),password);
+  if(!cred.user.emailVerified){const error=new Error("HM_EMAIL_NOT_VERIFIED");error.code="email-not-verified";throw error;}
   const uid=cred.user.uid,s=await getDoc(doc(db,"headMasters",uid));
-  if(!s.exists())throw Error("ఈ Head Master ఖాతా ఇంకా సక్రియం కాలేదు. GI Super Adminను సంప్రదించండి.");
+  if(!s.exists())throw new Error("HM_PROFILE_MISSING");
   const profile=s.data();
-  if(profile.role!=="HEAD_MASTER"||profile.email?.trim().toLowerCase()!==cred.user.email?.toLowerCase()||profile.status!=="active"){
-   throw Error("ఈ Head Master ఖాతా ఇంకా సక్రియం కాలేదు. GI Super Adminను సంప్రదించండి.");
-  }
+  if(profile.role!=="HEAD_MASTER"||String(profile.email||"").trim().toLowerCase()!==String(cred.user.email||"").trim().toLowerCase()||profile.status!=="active")throw new Error("HM_PROFILE_INACTIVE");
+  if(!String(profile.schoolId||"").trim())throw new Error("HM_SCHOOL_MISSING");
   return {profile:{...profile,uid}};
  }catch(error){
-  try{await signOut(auth);}catch{}
+  if(cred?.user){try{await signOut(auth);}catch{}}
   throw error;
  }
 }
