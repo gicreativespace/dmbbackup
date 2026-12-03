@@ -1,3 +1,0 @@
-export function getAlumniSponsorLoginView({T}) {
- return {kind:"community",description:T("మీ పాఠశాలతో అనుబంధం కొనసాగించండి, అవసరాలకు స్పందించండి.","Stay connected with your school and respond to its needs."),formMarkup:'<div class="community-access-actions"><button class="btn full" id="communityRegister">'+T("పూర్వ విద్యార్థి / ప్రోత్సాహకుడిగా నమోదు","Register as Alumni / Sponsor")+'</button></div><div class="demo-note">'+T("Registration ప్రస్తుతం Preview Modeలో ఉంది. Head Master అనుమతి మరియు సురక్షిత Sign-in అనుసంధానం తర్వాతే Dashboard అందుబాటులో ఉంటుంది.","Registration is currently in Preview Mode. Dashboard access will be available only after Head Master approval and secure sign-in are connected.")+'</div>'};
-}
