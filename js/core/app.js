@@ -2,7 +2,7 @@ import { APP_CONFIG } from "../../config/school-config.js";
 import { showTributeSplash } from "../shared/tribute-splash.js";
 import { translationPairs } from "../shared/translations.js";
 import { roleNames, roleMeta, modules } from "../shared/role-config.js";
-import { authenticateHeadMaster, renderSuperAdminLogin, renderSuperAdminDashboard, signOutPortal, sendPortalPasswordReset } from "../sections/super-admin/admin-portal.js";
+import { renderSuperAdminLogin, renderSuperAdminDashboard, signOutPortal } from "../sections/super-admin/admin-portal.js";
 import { createAlumniSponsorSection } from "../sections/alumni-sponsor/alumni-sponsor-section.js";
 import { createParentSection } from "../sections/parent/parent-section.js";
 import { createModulePage } from "../modules/module-page.js";
@@ -11,10 +11,6 @@ import { createDashboardScreen } from "../shared/dashboard-screen.js";
 import { createAccountScreens } from "../shared/account-screens.js";
 import { createFooterController } from "../shared/footer.js";
 import { createNavigationController } from "../shared/navigation.js";
-import { getHeadMasterLoginView } from "../sections/head-master/login.js";
-import { getTeacherLoginView } from "../sections/teacher/login.js";
-import { getParentLoginView } from "../sections/parent/login.js";
-import { getAlumniSponsorLoginView } from "../sections/alumni-sponsor/login.js";
 import { renderHeadMasterDashboardIntro } from "../sections/head-master/dashboard.js";
 import { renderTeacherDashboardIntro } from "../sections/teacher/dashboard.js";
 import { renderParentDashboardIntro } from "../sections/parent/dashboard.js";
@@ -163,8 +159,7 @@ const alumniSponsorSection = createAlumniSponsorSection({main,state,T,render,toa
 const parentSection = createParentSection({main,state,render,toast,escapeHtml});
 const { modulePage } = createModulePage({main,state,T,APP_CONFIG,escapeHtml,render,alumniSponsorSection});
 const loginScreen = createLoginScreen({
- main,state,T,roleNames,roleMeta,iconSvg,render,toast,APP_CONFIG,authenticateHeadMaster,sendPortalPasswordReset,
- roleLoginViews:{hm:getHeadMasterLoginView,teacher:getTeacherLoginView,parent:getParentLoginView,community:getAlumniSponsorLoginView}
+ main,state,T,roleNames,render,APP_CONFIG
 });
 const dashboardScreen = createDashboardScreen({main,state,T,roleMeta,modules,iconSvg,render,roleDashboardIntro,APP_CONFIG,escapeHtml,renderSuperAdminDashboard,signOutPortal});
 const accountScreens = createAccountScreens({main,state,roleNames,APP_CONFIG,render,toggleLanguage,toggleTheme,signOutPortal});
