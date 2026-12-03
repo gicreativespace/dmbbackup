@@ -72,8 +72,7 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
   };
   function showFirstPinSetup(id,temporaryPin,pinRole=state.role){
    const panel=main.querySelector(".role-login-panel");
-   const roleLabel=state.role==="teacher"?"Teacher":"Parent";
-   panel.innerHTML='<div class="role-login-panel-heading"><span class="role-login-panel-kicker">FIRST TIME LOGIN</span><h3 class="login-role-heading">'+T("మీ వ్యక్తిగత PIN సెట్ చేయండి","Create your personal PIN")+'</h3><p>'+T("పాఠశాల ఇచ్చిన తాత్కాలిక PIN తర్వాత మీకు నచ్చిన కొత్త 4 అంకెల PIN నమోదు చేయండి.","Replace the temporary PIN provided by the school with your own 4-digit PIN.")+'</p></div><div class="role-login-alert" id="loginAlert" role="alert" aria-live="assertive" hidden></div><div class="field"><label for="newPin">'+T("కొత్త 4 అంకెల PIN","New 4-digit PIN")+'</label><input id="newPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><div class="field"><label for="confirmPin">'+T("PIN మళ్లీ నమోదు చేయండి","Confirm PIN")+'</label><input id="confirmPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><button class="btn full role-login-submit" id="savePin">'+T("PIN సేవ్ చేయండి","Save PIN")+'</button>';
+    panel.innerHTML='<div class="role-login-panel-heading"><span class="role-login-panel-kicker">FIRST TIME LOGIN</span><h3 class="login-role-heading">'+T("మీ వ్యక్తిగత PIN సెట్ చేయండి","Create your personal PIN")+'</h3><p>'+T("పాఠశాల ఇచ్చిన తాత్కాలిక PIN తర్వాత మీకు నచ్చిన కొత్త 4 అంకెల PIN నమోదు చేయండి.","Replace the temporary PIN provided by the school with your own 4-digit PIN.")+'</p></div><div class="role-login-alert" id="loginAlert" role="alert" aria-live="assertive" hidden></div><div class="field"><label for="newPin">'+T("కొత్త 4 అంకెల PIN","New 4-digit PIN")+'</label><input id="newPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><div class="field"><label for="confirmPin">'+T("PIN మళ్లీ నమోదు చేయండి","Confirm PIN")+'</label><input id="confirmPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••"></div><button class="btn full role-login-submit" id="savePin">'+T("PIN సేవ్ చేయండి","Save PIN")+'</button>';
    const save=panel.querySelector("#savePin");
    save.onclick=async()=>{
     const newPin=panel.querySelector("#newPin").value,confirm=panel.querySelector("#confirmPin").value;
@@ -105,7 +104,7 @@ export function createLoginScreen({main,state,T,roleNames,iconSvg,render,toast,A
    if(!id||!/^[0-9]{4}$/.test(pin)){show(T("సరైన ID మరియు 4 అంకెల PIN నమోదు చేయండి.","Enter a valid ID and 4-digit PIN."),"warning");return;}
    if(isHm&&!/^[0-9]{10}$/.test(id)){show(T("సరైన 10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి.","Enter a valid 10-digit mobile number."),"warning");return;}
    await runPinLogin();
-  };;
+  };
   for(const input of main.querySelectorAll("#loginId,#loginPin"))input.addEventListener("keydown",e=>{if(e.key==="Enter")main.querySelector("#loginGo")?.click()});
  }
  return {render:login};
