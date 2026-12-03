@@ -11,9 +11,10 @@ service cloud.firestore {
   function isActiveHeadMaster(){
    return signedIn() && exists(adminPath())
     && get(adminPath()).data.role=="HEAD_MASTER"
-    && get(adminPath()).data.status=="active"
-    && get(adminPath()).data.email==request.auth.token.email;
+    && get(adminPath()).data.status=="active";
   }
+  function isTeacher(){return signedIn() && request.auth.token.loginRole=="teacher";}
+  function isParent(){return signedIn() && request.auth.token.loginRole=="parent";}
   match /platformAdmins/{adminUid}{
    allow get: if signedIn() && request.auth.uid==adminUid;
    allow list,create,update,delete: if false;
@@ -43,6 +44,9 @@ service cloud.firestore {
     && request.resource.data.status in ["active","inactive"];
    allow delete: if false;
   }
+  match /loginAccounts/{accountId}{allow read,write: if false;}
+  match /loginRateLimits/{limitId}{allow read,write: if false;}
+  match /loginCounters/{counterId}{allow read,write: if false;}
   match /adminAudit/{auditId}{allow read,write: if isSuperAdmin();}
   match /{document=**}{allow read,write: if false;}
  }
