@@ -227,4 +227,4 @@ if(footerTrigger){
   footerTrigger.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();currentRole="superadmin";renderSuperAdminLogin();}});
 }
 
-showTributeSplash(renderWelcome, 2600);
+showTributeSplash(renderWelcome, 2000);

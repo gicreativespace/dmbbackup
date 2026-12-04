@@ -3,6 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    (() => {
+      const standaloneQuery = window.matchMedia("(display-mode: standalone)");
+      const updateDisplayMode = () => {
+        const installed = standaloneQuery.matches || navigator.standalone === true;
+        const mobileBrowser = !installed && window.matchMedia("(max-width: 700px)").matches;
+        document.documentElement.classList.toggle("is-installed-app", installed);
+        document.documentElement.classList.toggle("is-mobile-browser", mobileBrowser);
+      };
+      updateDisplayMode();
+      window.addEventListener("resize", updateDisplayMode, { passive: true });
+      standaloneQuery.addEventListener?.("change", updateDisplayMode);
+    })();
+  </script>
   <meta name="theme-color" content="#245b3d">
   <meta name="description" content="డిజిటల్ మన బడి — మన భవిష్యత్తు… మన గర్వం!">
   <title>డిజిటల్ మన బడి</title>
