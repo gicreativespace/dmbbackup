@@ -2119,3 +2119,21 @@ body:not(.tribute-splash-active) #app > .main-view{
     display:flex!important;
   }
 }
+
+
+/* Restore the original premium header language and theme controls. */
+.top-actions{display:flex;align-items:center;gap:9px}
+.top-actions .icon-button{
+  display:grid;place-items:center;width:44px;height:44px;flex:none;
+  border:1px solid color-mix(in srgb,var(--green) 25%,var(--gold));
+  border-radius:15px;
+  background:linear-gradient(145deg,var(--surface),var(--surface2));
+  color:var(--deep);font-size:20px;font-weight:850;
+  box-shadow:0 5px 14px rgba(31,73,48,.10);
+  transition:transform .18s ease,box-shadow .18s ease,background .18s ease;
+}
+.top-actions .icon-button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(31,73,48,.15)}
+.top-actions .icon-button:focus-visible{outline:3px solid color-mix(in srgb,var(--gold) 70%,transparent);outline-offset:2px}
+#languageToggle{font-family:Inter,"Noto Sans Telugu","Nirmala UI",system-ui,sans-serif;letter-spacing:.01em}
+#themeToggle{font-size:22px}
+@media(max-width:520px){.top-actions{gap:6px}.top-actions .icon-button{width:40px;height:40px;border-radius:13px;font-size:19px}}
