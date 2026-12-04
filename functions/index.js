@@ -109,10 +109,12 @@ exports.teacherLogin = onCall({region:REGION,maxInstances:10},async request=>{
 exports.setTeacherPin = onCall({region:REGION,maxInstances:10},async request=>{
   const mobile=cleanMobile(request.data?.mobile),masterPin=String(request.data?.masterPin||""),newPin=String(request.data?.newPin||"");
   if(!/^[0-9]{10}$/.test(mobile)||!/^[0-9]{6}$/.test(masterPin)||!/^[0-9]{4}$/.test(newPin)) throw new HttpsError("invalid-argument","Enter valid PIN details.");
+  const limit=await loginRateLimit(mobile);
   const ref=db.collection("teacherAccounts").doc(mobile);
   const snap=await ref.get();
   if(!snap.exists||snap.data().status!=="active"||!snap.data().mustChangePin||!matches(masterPin,snap.data()))
     throw new HttpsError("unauthenticated","Invalid Master PIN or account.");
+  await limit.delete().catch(()=>{});
   const hashed=makePinHash(newPin);
   await ref.update({pinSalt:hashed.salt,pinHash:hashed.hash,mustChangePin:false,pinUpdatedAt:admin.firestore.FieldValue.serverTimestamp()});
   return {customToken:await auth.createCustomToken(snap.data().uid,{loginRole:"teacher",loginId:mobile})};
