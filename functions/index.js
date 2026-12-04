@@ -69,7 +69,7 @@ exports.loginWithPin = onCall({ region: REGION, maxInstances: 10 }, async reques
   assertPinRole(role);
   const loginId = cleanId(request.data?.loginId);
   const pin = String(request.data?.pin || "");
-  if (!loginId || !(validPin(pin) || validMasterPin(pin))) throw new HttpsError("invalid-argument", "Enter your ID and PIN.");
+  if (!loginId || !validPin(pin)) throw new HttpsError("invalid-argument", "Enter your ID and 4-digit PIN.");
   const rateRef = await consumeAttempt(request, role, loginId);
   const ref = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
   const snap = await ref.get();
@@ -78,7 +78,7 @@ exports.loginWithPin = onCall({ region: REGION, maxInstances: 10 }, async reques
   if (account.role !== role || account.loginId !== loginId || account.status !== "active") {
     throw new HttpsError("failed-precondition", "Account is not active.");
   }
-  if ((account.mustChangePin === true && !validMasterPin(pin)) || (account.mustChangePin !== true && !validPin(pin)) || !matches(pin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid login details.");
+  if (!matches(pin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid login details.");
   if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
   await clearAttempts(rateRef);
   if (account.mustChangePin === true) return { requiresPinSetup: true };
@@ -91,7 +91,7 @@ exports.completePinSetup = onCall({ region: REGION, maxInstances: 10 }, async re
   const loginId = cleanId(request.data?.loginId);
   const temporaryPin = String(request.data?.temporaryPin || "");
   const newPin = String(request.data?.newPin || "");
-  if (!loginId || !(validPin(temporaryPin) || validMasterPin(temporaryPin)) || !validPin(newPin) || temporaryPin === newPin) {
+  if (!loginId || !validPin(temporaryPin) || !validPin(newPin) || temporaryPin === newPin) {
     throw new HttpsError("invalid-argument", "Enter valid temporary and new PINs. They must be different.");
   }
   const rateRef = await consumeAttempt(request, role, loginId);
@@ -103,7 +103,7 @@ exports.completePinSetup = onCall({ region: REGION, maxInstances: 10 }, async re
     if (account.role !== role || account.loginId !== loginId || account.status !== "active" || account.mustChangePin !== true) {
       throw new HttpsError("failed-precondition", "PIN setup is not available for this account.");
     }
-    if ((account.initialPinLength === 6 && !validMasterPin(temporaryPin)) || (account.initialPinLength !== 6 && !validPin(temporaryPin)) || !matches(temporaryPin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid temporary PIN.");
+    if (!matches(temporaryPin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid temporary PIN.");
     if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
     const next = pinPair(newPin);
     tx.update(ref, {
@@ -153,7 +153,7 @@ exports.createPinAccount = onCall({ region: REGION, maxInstances: 5 }, async req
   const displayName = String(request.data?.displayName || "").trim().slice(0, 100);
   const mobile = String(request.data?.mobile || "").replace(/\D/g, "").slice(-10);
   const studentId = String(request.data?.studentId || "").trim().slice(0, 80);
-  if (!displayName || mobile.length !== 10) throw new HttpsError("invalid-argument", "Name and 10-digit mobile number are required.");\n  if (role === "teacher" && (!assignments.length || assignments.some(a => ![1,2,3,4,5].includes(Number(a.classLevel)) || !Array.isArray(a.subjects) || !a.subjects.length))) throw new HttpsError("invalid-argument", "Assign classes and subjects.");
+  if (!displayName || mobile.length !== 10) throw new HttpsError("invalid-argument", "Name and 10-digit mobile number are required.");
   if (role === "parent" && !studentId) throw new HttpsError("invalid-argument", "A student must be linked to the parent account.");
   if (role === "parent") {
     const student = await db.collection("students").doc(studentId).get();
@@ -173,21 +173,21 @@ exports.createPinAccount = onCall({ region: REGION, maxInstances: 5 }, async req
   try {
     user = await auth.createUser({ displayName, disabled: false });
     const account = {
-      uid: user.uid, role, loginId, displayName, mobile, ...(role === "teacher" ? { dob, initialPinLength: 6 } : {}),
+      uid: user.uid, role, loginId, displayName, mobile,
       pinSalt: hashed.salt, pinHash: hashed.hash,
       mustChangePin: true, status: "active",
       createdBy: request.auth.uid,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     };
     if (role === "parent") account.studentId = studentId;
-    const accountRef = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));\n    const teacherRef = role === "teacher" ? db.collection("teachers").doc(accountKey(role, loginId)) : null;
+    const accountRef = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
     const studentLinkRef = role === "parent" ? db.collection("parentStudentLinks").doc(studentId) : null;
     await db.runTransaction(async tx => {
       if (studentLinkRef) {
         const link = await tx.get(studentLinkRef);
         if (link.exists) throw new HttpsError("already-exists", "A parent account is already linked to this student.");
       }
-      tx.create(accountRef, account);\n      if (teacherRef) tx.create(teacherRef, { uid: user.uid, name: displayName, gender: String(request.data?.gender || "unspecified"), mobile, dob, assignments, role: "teacher", status: "active", createdBy: request.auth.uid, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.create(accountRef, account);
       if (studentLinkRef) {
         tx.create(studentLinkRef, {
           uid: user.uid, loginId, status: "active",
