@@ -141,7 +141,7 @@ async function renderCreateTeacher(){
     e.preventDefault();const b=f.querySelector("button[type=submit]")||f.querySelector("button.primary");b.disabled=true;
     const assignments=[...f.querySelectorAll('input[name="class"]:checked')].map(c=>({classId:c.value,subjects:[...f.querySelectorAll('input[name="subject-'+CSS.escape(c.value)+'"]:checked')].map(s=>s.value)}));
     if(!assignments.length||assignments.some(a=>!a.subjects.length)){f.querySelector("#formMessage").innerHTML='<p class="error">Select at least one class and one subject for each class.</p>';b.disabled=false;return;}
-    try{const result=await httpsCallable(functions,"createTeacher")({name:f.name.value.trim(),gender:f.gender.value,mobile:f.mobile.value.trim(),dob:f.dob.value,assignments});
+    try{const result=await httpsCallable(functions,"createTeacher")({name:f.elements.namedItem("name").value.trim(),gender:f.gender.value,mobile:f.mobile.value.trim(),dob:f.dob.value,assignments});
       shell("", "", `<section class="form-card"><h2>Teacher created</h2><p class="success">Save this initial Master PIN and share it privately with the teacher. It will not be shown again.</p><div class="notice">Mobile: <b>${escapeHtml(result.data.mobile)}</b><br>Master PIN: <b>${escapeHtml(result.data.masterPin)}</b></div><button class="primary full" id="done">Back to dashboard</button></section>`);view.querySelector("#done").onclick=renderHeadMasterDashboard;
     }catch(error){f.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;b.disabled=false;}
   };
@@ -167,4 +167,7 @@ async function renderTeacherDashboard(mobile){
 }
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 onAuthStateChanged(auth,user=>{if(!user){currentUser=null;return;}currentUser=user;});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./service-worker.js").catch(() => {});
+}
 renderWelcome();
