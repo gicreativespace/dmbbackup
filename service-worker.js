@@ -1,5 +1,5 @@
-const CACHE="digital-mana-badi-fresh-v1";
-const CORE=["./","./index.html","./css/app.css","./js/app.js","./js/firebase-client.js","./assets/branding/digital-mana-badi-logo.png","./assets/app-icons/icon-192.png"];
+const CACHE="digital-mana-badi-locked-ui-v2";
+const CORE=["./","./index.html","./css/app.css","./css/styles.css","./css/welcome-screen.css","./css/headmaster-login.css","./css/tribute-splash.css","./js/app.js","./js/shared/tribute-splash.js","./js/firebase-client.js","./assets/branding/digital-mana-badi-logo.png","./assets/app-icons/icon-192.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
