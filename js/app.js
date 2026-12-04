@@ -1,4 +1,5 @@
 import { showTributeSplash } from "./shared/tribute-splash.js";
+import { APP_CONFIG } from "../config/school-config.js";
 import { auth, db, functions } from "./firebase-client.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
@@ -30,27 +31,39 @@ function shell(title, subtitle, body) {
 }
 function renderWelcome() {
   currentRole = "";
+  const schoolName = escapeHtml(APP_CONFIG.schoolName || "");
+  const schoolLocation = escapeHtml((APP_CONFIG.schoolAddress || "").replace(",", " ·"));
+  const roleCard = (role, titleTe, titleEn, image, alt, tone) => `
+    <button type="button" class="role-card role-tile role-${tone}" data-role="${role}" aria-label="${escapeHtml(t(titleTe,titleEn))}">
+      <img class="role-photo" src="./assets/branding/roles/${image}" alt="${escapeHtml(alt)}" loading="eager" decoding="async">
+      <span class="role-shade" aria-hidden="true"></span>
+      <span class="role-copy"><strong class="role-title">${escapeHtml(t(titleTe,titleEn))}</strong></span>
+      <span class="role-arrow" aria-hidden="true">↗</span>
+    </button>`;
   shell("", "", `
     <section class="welcome-panel" aria-label="Digital Mana Badi welcome">
       <h2 class="welcome-intro">${t("స్వాగతం","Welcome to")}</h2>
-      <div class="welcome-honourees">
+      <div class="welcome-honourees" aria-label="B. V. Raju, C. V. P. Murthy Raju and D. N. Raju">
         <h2>${t("శ్రీ బి.వి. రాజు","Sri B. V. Raju")}</h2>
         <h2>${t("శ్రీ సి.వి.పి. మూర్తి రాజు","Sri C. V. P. Murthy Raju")}</h2>
         <h2>${t("శ్రీ దంతులూరి నారాయణ రాజు","Sri D. N. Raju")}</h2>
       </div>
       <div class="welcome-divider" aria-hidden="true"></div>
       <h1>${t("డిజిటల్ మన బడి","DIGITAL MANA BADI")}</h1>
+      <div class="welcome-school"><strong>${schoolName}</strong><span>${schoolLocation}</span></div>
       <p class="welcome-motto">${t("మన బడి · మన బాధ్యత… మన భవిష్యత్తు!","Our School · Our Responsibility… Our Future!")}</p>
       <p class="role-prompt">${t("మీ పాత్రను ఎంచుకోండి","SELECT YOUR ROLE")}</p>
     </section>
     <section class="role-stack" aria-label="Select your role">
-      <button class="role-card role-green" data-role="headmaster"><span class="role-icon">🏫</span><span class="role-copy"><strong>${t("ప్రధానోపాధ్యాయులు","Head Master")}</strong><small>${t("ఉపాధ్యాయులు, తరగతులు మరియు పాఠశాల నిర్వహణ","Manage teachers, classes and school")}</small></span><span class="role-arrow">›</span></button>
-      <button class="role-card role-gold" data-role="teacher"><span class="role-icon">📚</span><span class="role-copy"><strong>${t("ఉపాధ్యాయులు","Teachers")}</strong><small>${t("మీ తరగతులు మరియు కేటాయించిన విషయాలు","Your assigned classes and subjects")}</small></span><span class="role-arrow">›</span></button>
-      <button class="role-card role-blue" data-role="parent"><span class="role-icon">👨‍👩‍👧</span><span class="role-copy"><strong>${t("తల్లిదండ్రులు","Parent")}</strong><small>${t("విద్యార్థి వివరాలు త్వరలో","Student information coming soon")}</small></span><span class="role-arrow">›</span></button>
+      ${roleCard("headmaster","ప్రధానోపాధ్యాయులు","Head Master","sarvepalli-radhakrishnan.webp","Dr. Sarvepalli Radhakrishnan","green")}
+      ${roleCard("teacher","ఉపాధ్యాయులు","Teachers","savitribai-phule.webp","Savitribai Phule","gold")}
+      ${roleCard("parent","తల్లిదండ్రులు","Parent","apj-abdul-kalam-family.webp","A. P. J. Abdul Kalam family values","blue")}
+      ${roleCard("community","పూర్వ విద్యార్థులు & ప్రోత్సాహకులు","Alumni & Sponsors","indian-philanthropists.webp","Indian philanthropists supporting education","green")}
+      <div class="role-theme-strip" aria-label="Leadership, Education, Inspiration and Community"><span>LEADERSHIP</span><span>EDUCATION</span><span>INSPIRATION</span><span>COMMUNITY</span></div>
     </section>`);
   view.querySelectorAll("[data-role]").forEach(button => button.addEventListener("click", () => {
     const role = button.dataset.role;
-    if (role === "parent") return showMessage(t("తల్లిదండ్రుల లాగిన్ తదుపరి దశలో అందుబాటులోకి వస్తుంది.","Parent access will be added in a later phase."));
+    if (role === "parent" || role === "community") return showMessage(t("ఈ విభాగం తదుపరి దశలో అందుబాటులోకి వస్తుంది.","This section will be available in a later phase."));
     currentRole = role;
     role === "headmaster" ? renderHeadMasterLogin() : renderTeacherLogin();
   }));
