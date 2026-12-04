@@ -2102,3 +2102,20 @@ body{font-size:18px;line-height:1.65}
 .gcs-welcome-card .gcs-gi-mark{width:64px;height:64px;flex-basis:64px;font-size:33px}
 
 }
+
+
+/* Restore the shared app header and footer visibility across welcome and login views. */
+body:not(.tribute-splash-active) #app > .topbar{
+  display:flex!important;visibility:visible!important;flex:0 0 auto!important;
+}
+body:not(.tribute-splash-active) #app > .footer{
+  display:flex!important;visibility:visible!important;
+}
+body:not(.tribute-splash-active) #app > .main-view{
+  visibility:visible!important;
+}
+@media(max-width:680px){
+  body:not(.tribute-splash-active) #app > .footer{
+    display:flex!important;
+  }
+}
