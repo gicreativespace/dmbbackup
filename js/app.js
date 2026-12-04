@@ -13,7 +13,17 @@ let teacherLoginId = "";
 document.querySelector("#languageToggle").addEventListener("click", () => {
   language = language === "te" ? "en" : "te";
   localStorage.setItem("dmb-language", language);
-  renderWelcome();
+  
+const footerTrigger=document.querySelector("#footerTrigger");
+if(footerTrigger){
+  let holdTimer=null;
+  const cancelHold=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;};
+  footerTrigger.addEventListener("pointerdown",()=>{cancelHold();holdTimer=setTimeout(()=>{currentRole="superadmin";renderSuperAdminLogin();},900);});
+  ["pointerup","pointerleave","pointercancel"].forEach(name=>footerTrigger.addEventListener(name,cancelHold));
+  footerTrigger.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();currentRole="superadmin";renderSuperAdminLogin();}});
+}
+
+renderWelcome();
   document.querySelector("#languageToggle").textContent = language === "te" ? "English" : "తెలుగు";
 });
 document.querySelector("#themeToggle").addEventListener("click", () => {
@@ -52,28 +62,41 @@ function showMessage(message, kind="notice") {
   const p = document.createElement("p"); p.className = kind; p.textContent = message;
   view.prepend(p);
 }
-function renderHeadMasterLogin() {
+function renderHeadMasterLogin() { renderAdminLogin("HEAD_MASTER"); }
+function renderSuperAdminLogin() { renderAdminLogin("GI_SUPER_ADMIN"); }
+function renderAdminLogin(expectedRole) {
+  const isSuper=expectedRole==="GI_SUPER_ADMIN";
+  const heading=isSuper?t("GI సూపర్ అడ్మిన్ లాగిన్","GI Super Admin Login"):t("ప్రధానోపాధ్యాయుల లాగిన్","Head Master Login");
+  const subtitle=isSuper?t("GI Education నిర్వాహక ఖాతాతో లాగిన్ అవ్వండి","Sign in with your GI Super Admin account"):t("మీ పాఠశాల నిర్వాహక ఖాతాతో లాగిన్ అవ్వండి","Sign in with your school administrator account");
   shell("", "", `
     <button class="back" id="back">← ${t("వెనక్కి","Back")}</button>
-    <form class="form-card" id="hmLogin">
-      <h2>${t("ప్రధానోపాధ్యాయుల లాగిన్","Head Master Login")}</h2>
-      <p class="subtext">${t("మీ పాఠశాల నిర్వాహక ఖాతాతో లాగిన్ అవ్వండి","Sign in with your school administrator account")}</p>
+    <form class="form-card" id="adminLogin">
+      <h2>${heading}</h2><p class="subtext">${subtitle}</p>
       <div class="field"><label>${t("ఇమెయిల్","Email")}</label><input name="email" type="email" autocomplete="username" required></div>
       <div class="field"><label>${t("పాస్‌వర్డ్","Password")}</label><input name="password" type="password" autocomplete="current-password" required></div>
       <button class="primary full" type="submit">${t("లాగిన్","Sign in")}</button><div id="formMessage"></div>
     </form>`);
-  view.querySelector("#back").onclick = renderWelcome;
-  view.querySelector("#hmLogin").addEventListener("submit", async e => {
-    e.preventDefault(); const form=e.currentTarget; const button=form.querySelector("button[type=submit]"); button.disabled=true;
-    try {
-      const credential=await signInWithEmailAndPassword(auth,form.email.value.trim(),form.password.value);
-      const adminSnap=await getDoc(doc(db,"platformAdmins",credential.user.uid));
-      if(!adminSnap.exists() || adminSnap.data().role!=="HEAD_MASTER" || adminSnap.data().status!=="active") {
-        await signOut(auth); throw new Error(t("ఈ ఖాతాకు ప్రధానోపాధ్యాయుల అనుమతి లేదు.","This account is not an active Head Master."));
+  view.querySelector("#back").onclick=renderWelcome;
+  view.querySelector("#adminLogin").addEventListener("submit",async e=>{
+    e.preventDefault();const form=e.currentTarget;const button=form.querySelector("button[type=submit]");button.disabled=true;
+    try{
+      const credential=await signInWithEmailAndPassword(auth,form.elements.email.value.trim(),form.elements.password.value);
+      const snap=await getDoc(doc(db,"platformAdmins",credential.user.uid));
+      const data=snap.exists()?snap.data():{};
+      if(!snap.exists()||data.role!==expectedRole||data.status!=="active"){
+        await signOut(auth);
+        throw new Error(isSuper?t("ఈ ఖాతాకు GI Super Admin అనుమతి లేదు.","This account is not an active GI Super Admin."):t("ఈ ఖాతాకు ప్రధానోపాధ్యాయుల అనుమతి లేదు.","This account is not an active Head Master."));
       }
-      currentUser=credential.user; renderHeadMasterDashboard();
-    } catch(error) { form.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`; button.disabled=false; }
+      currentUser=credential.user;
+      if(isSuper)renderSuperAdminDashboard();else renderHeadMasterDashboard();
+    }catch(error){form.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;button.disabled=false;}
   });
+}
+function renderSuperAdminDashboard(){
+  shell("", "", `
+    <div class="dashboard-head"><div><h1>${t("GI సూపర్ అడ్మిన్ డాష్‌బోర్డ్","GI Super Admin Dashboard")}</h1><p>${t("GI Education ప్లాట్‌ఫామ్ నిర్వహణ","GI Education platform administration")}</p></div><button class="secondary" id="logout">${t("లాగ్ అవుట్","Log out")}</button></div>
+    <section class="panel"><h2>${t("స్వాగతం","Welcome")}</h2><p class="subtext">${t("మీ GI Super Admin ఖాతా విజయవంతంగా ధృవీకరించబడింది.","Your GI Super Admin account has been verified.")}</p><p class="notice">${t("పాఠశాలల నిర్వహణ మరియు GI స్థాయి ఫీచర్లు తదుపరి దశల్లో జోడించబడతాయి.","School management and GI-level tools will be added in upcoming phases.")}</p></section>`);
+  view.querySelector("#logout").onclick=async()=>{await signOut(auth);currentUser=null;renderWelcome();};
 }
 function renderTeacherLogin() {
   shell("", "", `
