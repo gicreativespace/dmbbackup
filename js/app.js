@@ -1,3 +1,4 @@
+import { showTributeSplash } from "./shared/tribute-splash.js";
 import { auth, db, functions } from "./firebase-client.js";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
 import { doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
@@ -30,15 +31,22 @@ function shell(title, subtitle, body) {
 function renderWelcome() {
   currentRole = "";
   shell("", "", `
-    <section class="hero">
-      <span class="eyebrow">${t("మన భవిష్యత్తు… మన గర్వం!","OUR FUTURE… OUR PRIDE!")}</span>
-      <h1>${t("డిజిటల్ మన బడి","Digital Mana Badi")}</h1>
-      <p>${t("మీ పాత్రను ఎంచుకుని కొనసాగించండి","Select your role to continue")}</p>
+    <section class="welcome-panel" aria-label="Digital Mana Badi welcome">
+      <h2 class="welcome-intro">${t("స్వాగతం","Welcome to")}</h2>
+      <div class="welcome-honourees">
+        <h2>${t("శ్రీ బి.వి. రాజు","Sri B. V. Raju")}</h2>
+        <h2>${t("శ్రీ సి.వి.పి. మూర్తి రాజు","Sri C. V. P. Murthy Raju")}</h2>
+        <h2>${t("శ్రీ దంతులూరి నారాయణ రాజు","Sri D. N. Raju")}</h2>
+      </div>
+      <div class="welcome-divider" aria-hidden="true"></div>
+      <h1>${t("డిజిటల్ మన బడి","DIGITAL MANA BADI")}</h1>
+      <p class="welcome-motto">${t("మన బడి · మన బాధ్యత… మన భవిష్యత్తు!","Our School · Our Responsibility… Our Future!")}</p>
+      <p class="role-prompt">${t("మీ పాత్రను ఎంచుకోండి","SELECT YOUR ROLE")}</p>
     </section>
-    <section class="role-grid">
-      <button class="role-card" data-role="headmaster"><span class="role-icon">🏫</span><strong>${t("ప్రధానోపాధ్యాయులు","Head Master")}</strong><small>${t("ఉపాధ్యాయులు, తరగతులు మరియు పాఠశాల నిర్వహణ","Manage teachers, classes and school")}</small></button>
-      <button class="role-card" data-role="teacher"><span class="role-icon">📚</span><strong>${t("ఉపాధ్యాయులు","Teacher")}</strong><small>${t("మీ తరగతులు మరియు కేటాయించిన విషయాలు","Your assigned classes and subjects")}</small></button>
-      <button class="role-card" data-role="parent"><span class="role-icon">👨‍👩‍👧</span><strong>${t("తల్లిదండ్రులు","Parent")}</strong><small>${t("విద్యార్థి వివరాలు త్వరలో","Student information coming soon")}</small></button>
+    <section class="role-stack" aria-label="Select your role">
+      <button class="role-card role-green" data-role="headmaster"><span class="role-icon">🏫</span><span class="role-copy"><strong>${t("ప్రధానోపాధ్యాయులు","Head Master")}</strong><small>${t("ఉపాధ్యాయులు, తరగతులు మరియు పాఠశాల నిర్వహణ","Manage teachers, classes and school")}</small></span><span class="role-arrow">›</span></button>
+      <button class="role-card role-gold" data-role="teacher"><span class="role-icon">📚</span><span class="role-copy"><strong>${t("ఉపాధ్యాయులు","Teachers")}</strong><small>${t("మీ తరగతులు మరియు కేటాయించిన విషయాలు","Your assigned classes and subjects")}</small></span><span class="role-arrow">›</span></button>
+      <button class="role-card role-blue" data-role="parent"><span class="role-icon">👨‍👩‍👧</span><span class="role-copy"><strong>${t("తల్లిదండ్రులు","Parent")}</strong><small>${t("విద్యార్థి వివరాలు త్వరలో","Student information coming soon")}</small></span><span class="role-arrow">›</span></button>
     </section>`);
   view.querySelectorAll("[data-role]").forEach(button => button.addEventListener("click", () => {
     const role = button.dataset.role;
@@ -193,4 +201,4 @@ if(footerTrigger){
   footerTrigger.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();currentRole="superadmin";renderSuperAdminLogin();}});
 }
 
-renderWelcome();
+showTributeSplash(renderWelcome, 2600);

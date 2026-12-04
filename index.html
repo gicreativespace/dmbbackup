@@ -6,19 +6,37 @@
   <meta name="theme-color" content="#245b3d">
   <meta name="description" content="డిజిటల్ మన బడి — మన భవిష్యత్తు… మన గర్వం!">
   <title>డిజిటల్ మన బడి</title>
-  <link rel="icon" href="assets/app-icons/favicon.ico">
+  <link rel="icon" type="image/x-icon" href="assets/app-icons/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/app-icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/app-icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/styles.css?v=20261204-restore">
+  <link rel="stylesheet" href="css/welcome-screen.css?v=20261204-restore">
+  <link rel="stylesheet" href="css/headmaster-login.css?v=20261204-restore">
+  <link rel="stylesheet" href="css/tribute-splash.css?v=20261204-restore">
+  <link rel="preload" as="image" href="assets/branding/tribute/b-v-raju.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/branding/tribute/c-v-p-murthy-raju.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/branding/tribute/d-n-raju.jpg" fetchpriority="high">
 </head>
-<body>
-  <div id="app">
+<body class="tribute-splash-pending">
+  <div id="app" class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" id="homeLink"><img src="assets/branding/digital-mana-badi-logo.png" alt="డిజిటల్ మన బడి"><span><b>డిజిటల్ మన బడి</b><small>మన భవిష్యత్తు… మన గర్వం!</small></span></a>
-      <div class="top-actions"><button id="languageToggle" class="ghost-button" type="button">English</button><button id="themeToggle" class="icon-button" type="button" aria-label="Toggle theme">◐</button></div>
+      <button type="button" class="brand-button" id="homeLink" aria-label="Home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-copy"><strong id="appName">BVR · CVPMR · DNR</strong><small id="tagline">DIGITAL MANA BADI</small></span>
+      </button>
+      <div class="top-actions">
+        <button class="icon-button" id="languageToggle" aria-label="Choose language" title="భాష">文</button>
+        <button class="icon-button" id="themeToggle" aria-label="Choose theme" title="థీమ్">☾</button>
+      </div>
     </header>
-    <main id="view" class="view" aria-live="polite"></main>
-    <footer id="footerTrigger" tabindex="0" role="button" aria-label="Press and hold for GI Super Admin">Digital Mana Badi <span>•</span> A GI Creative Space initiative</footer>
+    <main id="view" class="main-view" aria-live="polite"></main>
+    <footer class="footer" id="footerTrigger" tabindex="0" role="button" aria-label="Press and hold for GI Super Admin">
+      <button type="button" class="footer-link" id="footerSignature">A GI Creative Space work</button>
+      <button type="button" class="footer-link" id="footerInspired">Inspired by Godavari.</button>
+    </footer>
   </div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=20261204-restore"></script>
 </body>
 </html>
