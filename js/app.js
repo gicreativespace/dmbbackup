@@ -12,18 +12,31 @@ let currentRole = "";
 let currentUser = null;
 let teacherLoginId = "";
 
+function updateHeaderControls() {
+  const languageButton = document.querySelector("#languageToggle");
+  const themeButton = document.querySelector("#themeToggle");
+  languageButton.textContent = language === "te" ? "అ" : "A";
+  languageButton.setAttribute("aria-label", language === "te" ? "Switch to English" : "తెలుగులోకి మార్చండి");
+  languageButton.title = language === "te" ? "English" : "తెలుగు";
+  const dark = document.documentElement.dataset.theme === "dark";
+  themeButton.textContent = dark ? "☀" : "☾";
+  themeButton.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+  themeButton.title = dark ? "Light theme" : "Soft green theme";
+}
+document.documentElement.dataset.theme = localStorage.getItem("dmb-theme") === "dark" ? "dark" : "light";
 document.querySelector("#languageToggle").addEventListener("click", () => {
   language = language === "te" ? "en" : "te";
   localStorage.setItem("dmb-language", language);
-  
-renderWelcome();
-  document.querySelector("#languageToggle").textContent = language === "te" ? "English" : "తెలుగు";
+  renderWelcome();
+  updateHeaderControls();
 });
 document.querySelector("#themeToggle").addEventListener("click", () => {
-  document.body.classList.toggle("dark");
-  localStorage.setItem("dmb-theme", document.body.classList.contains("dark") ? "dark" : "light");
+  const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nextTheme;
+  localStorage.setItem("dmb-theme", nextTheme);
+  updateHeaderControls();
 });
-if (localStorage.getItem("dmb-theme") === "dark") document.body.classList.add("dark");
+updateHeaderControls();
 document.querySelector("#homeLink").addEventListener("click", e => { e.preventDefault(); renderWelcome(); });
 
 function shell(title, subtitle, body) {
