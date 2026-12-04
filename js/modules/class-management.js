@@ -1,167 +1,96 @@
 import { db } from "../firebase-client.js";
 import {
-  addDoc, collection, doc, getDocs, serverTimestamp, updateDoc
+  collection, doc, getDocs, getDoc, setDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
-const safe = value => String(value ?? "").replace(/[&<>"']/g, char => ({
-  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-}[char]));
+const CLASS_NAMES = [1, 2, 3, 4, 5].map(n => `Class ${n}`);
+const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+const formatDob = value => {
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
+  return [digits.slice(0,2), digits.slice(2,4), digits.slice(4,8)].filter(Boolean).join("-");
+};
 
-function currentAcademicYear() {
-  const now = new Date();
-  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return `${start}-${String(start + 1).slice(-2)}`;
-}
-
-export function renderClassManagement({ main, state, T, APP_CONFIG, escapeHtml = safe, render }) {
-  const profile = state.headMasterProfile || {};
-  const defaultYear = String(profile.school?.academicYear || APP_CONFIG.academicYear || currentAcademicYear());
-
+export function renderClassManagement({ main, state, T, render }) {
+  const t = (te, en) => T(te, en);
   main.innerHTML = `
-    <div class="backline">
-      <button class="btn secondary" id="classBack">${T("← డాష్‌బోర్డ్", "← Dashboard")}</button>
-      <span class="pill">${T("తరగతుల నిర్వహణ", "Class Management")}</span>
-    </div>
+    <div class="backline"><button class="btn secondary" id="classBack">← ${t("డాష్‌బోర్డ్","Dashboard")}</button><span class="pill">${t("తరగతుల నిర్వహణ","CLASS MANAGEMENT")}</span></div>
     <section class="card module-detail class-management">
-      <h2>${T("తరగతుల నిర్వహణ", "Class Management")}</h2>
-      <p>${T("పాఠశాలలో 1వ తరగతి నుంచి 5వ తరగతి వరకు మాత్రమే ఉంటాయి. ప్రతి తరగతికి Sections నిర్వహించండి.", "This school supports Classes 1 to 5 only. Manage sections under each class.")}</p>
+      <h2>${t("తరగతి సృష్టించండి / మార్చండి","Create / Edit Class")}</h2>
+      <p>${t("1 నుంచి 5 తరగతుల వరకు మాత్రమే. Sections, Academic Year ఉండవు.","Classes 1 to 5 only. No sections or academic year.")}</p>
       <form id="classForm" class="class-form">
-        <div class="field">
-          <label for="classLevel">${T("తరగతి", "Class")}</label>
-          <select id="classLevel" required>
-            <option value="1">${T("1వ తరగతి", "Class 1")}</option>
-            <option value="2">${T("2వ తరగతి", "Class 2")}</option>
-            <option value="3">${T("3వ తరగతి", "Class 3")}</option>
-            <option value="4">${T("4వ తరగతి", "Class 4")}</option>
-            <option value="5">${T("5వ తరగతి", "Class 5")}</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="classSection">${T("సెక్షన్", "Section")}</label>
-          <input id="classSection" type="text" maxlength="4" required placeholder="A" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="classAcademicYear">${T("విద్యా సంవత్సరం", "Academic Year")}</label>
-          <input id="classAcademicYear" type="text" maxlength="9" required value="${safe(defaultYear)}" placeholder="2026-27">
-        </div>
-        <button class="btn full" id="classSave" type="submit">${T("తరగతిని చేర్చండి", "Add Class Section")}</button>
+        <div class="field"><label for="className">${t("తరగతి","Class")}</label><select id="className">${CLASS_NAMES.map(n=>`<option>${n}</option>`).join("")}</select></div>
+        <div class="field"><label for="classStrength">${t("విద్యార్థుల సంఖ్య","Student Strength")}</label><input id="classStrength" type="number" min="1" max="100" required placeholder="ఉదా: 30"></div>
+        <button class="btn secondary" type="button" id="generateRolls">${t("రోల్ నంబర్లు సృష్టించండి","Generate Roll Numbers")}</button>
+        <div id="studentRows" class="class-list"></div>
+        <button class="btn full" type="submit" id="saveClass">${t("తరగతిని సేవ్ చేయండి","Save Class")}</button>
       </form>
-      <div id="classMessage" class="class-message" role="status" aria-live="polite"></div>
-      <div class="section-head"><div><h3>${T("పాఠశాల తరగతులు", "School Classes")}</h3><p>${T("సక్రియంగా ఉన్న తరగతులు మరియు సెక్షన్లు", "Active classes and sections")}</p></div></div>
-      <div id="classList" class="class-list"><div class="demo-note">${T("వివరాలు లోడ్ అవుతున్నాయి…", "Loading class sections…")}</div></div>
-      <p class="demo-note">${T("1–5 తరగతుల పరిమితి స్థిరంగా ఉంటుంది. అవసరమైన Sections మాత్రమే Head Master చేర్చగలరు.", "The Class 1–5 range is fixed. Only the Head Master can add the required sections.")}</p>
-    </section>
-  `;
-
-  main.querySelector("#classBack").onclick = () => {
-    state.view = "dashboard";
-    renderDashboard();
-  };
-
-  const form = main.querySelector("#classForm");
-  const saveButton = main.querySelector("#classSave");
-  const message = main.querySelector("#classMessage");
-  const list = main.querySelector("#classList");
-
-  function showMessage(text, type = "error") {
-    message.textContent = text;
-    message.dataset.type = type;
+      <p id="classMessage" class="class-message" role="status"></p>
+      <div class="section-head"><h3>${t("సృష్టించిన తరగతులు","Created Classes")}</h3></div>
+      <div id="classList" class="class-list">${t("లోడ్ అవుతోంది…","Loading…")}</div>
+    </section>`;
+  const $ = selector => main.querySelector(selector);
+  $("#classBack").onclick = () => { state.view = "dashboard"; render(); };
+  let students = [];
+  let editing = false;
+  const message = (value, ok=false) => { $("#classMessage").textContent=value; $("#classMessage").dataset.type=ok?"success":"error"; };
+  function drawStudents() {
+    $("#studentRows").innerHTML = students.map((s,i)=>`
+      <div class="detail-row student-edit-row">
+        <strong>${s.roll}</strong>
+        <input aria-label="Student ${s.roll} name" data-index="${i}" data-field="name" value="${safe(s.name)}" maxlength="100" placeholder="${t("విద్యార్థి పేరు","Student name")}" required>
+        <input aria-label="Student ${s.roll} date of birth" data-index="${i}" data-field="dob" value="${safe(s.dob)}" maxlength="10" placeholder="DD-MM-YYYY" required>
+      </div>`).join("");
+    $("#studentRows").querySelectorAll("input").forEach(input=>{
+      input.addEventListener("input",()=>{
+        const i=Number(input.dataset.index), field=input.dataset.field;
+        students[i][field]=field==="dob"?formatDob(input.value):input.value;
+        if(field==="dob") input.value=students[i].dob;
+      });
+    });
   }
-
-  function renderDashboard() {
-    state.view = "dashboard";
-    render();
+  function generate() {
+    const count=Number($("#classStrength").value);
+    if(!Number.isInteger(count)||count<1||count>100){message(t("విద్యార్థుల సంఖ్య 1–100 మధ్య ఉండాలి.","Enter a strength from 1 to 100."));return;}
+    students=Array.from({length:count},(_,i)=>students[i]||({roll:String(i+1).padStart(2,"0"),name:"",dob:""}));
+    students=students.map((s,i)=>({...s,roll:String(i+1).padStart(2,"0")}));
+    drawStudents(); message(t("రోల్ నంబర్లు సిద్ధమయ్యాయి. విద్యార్థుల వివరాలు నమోదు చేయండి.","Roll numbers generated. Enter student details."),true);
   }
-
-  async function loadClasses() {
-    try {
-      const snapshot = await getDocs(collection(db, "classes"));
-      const records = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-        .sort((a, b) => Number(a.classLevel) - Number(b.classLevel) || String(a.section).localeCompare(String(b.section)));
-      const active = records.filter(item => item.status !== "inactive");
-      if (!active.length) {
-        list.innerHTML = `<div class="demo-note">${T("ఇంకా తరగతులు నమోదు కాలేదు. పై ఫారమ్ ద్వారా ప్రారంభించండి.", "No class sections yet. Add the first section using the form above.")}</div>`;
-      } else {
-        list.innerHTML = active.map(item => `
-          <article class="detail-row class-row">
-            <span class="detail-icon">${safe(item.classLevel)}</span>
-            <div><strong>${T("తరగతి", "Class")} ${safe(item.classLevel)} – ${safe(item.section)}</strong><small>${T("విద్యా సంవత్సరం", "Academic Year")}: ${safe(item.academicYear || defaultYear)}</small></div>
-            <button type="button" class="text-link class-disable" data-id="${safe(item.id)}">${T("నిలిపివేయి", "Deactivate")}</button>
-          </article>`).join("");
-        list.querySelectorAll(".class-disable").forEach(button => {
-          button.onclick = async () => {
-            if (!confirm(T("ఈ సెక్షన్‌ను నిలిపివేయాలా?", "Deactivate this section?"))) return;
-            button.disabled = true;
-            try {
-              await updateDoc(doc(db, "classes", button.dataset.id), {
-                status: "inactive", updatedAt: serverTimestamp()
-              });
-              showMessage(T("సెక్షన్ నిలిపివేయబడింది.", "Section deactivated."), "success");
-              await loadClasses();
-            } catch (error) {
-              showMessage(T("మార్పు సేవ్ కాలేదు. అనుమతులు లేదా కనెక్షన్ పరిశీలించండి.", "Could not save the change. Check permissions and connection."));
-              button.disabled = false;
-            }
-          };
-        });
-      }
-      return records;
-    } catch (error) {
-      list.innerHTML = `<div class="demo-note">${T("తరగతుల వివరాలు లోడ్ కాలేదు. Firestore Rules మరియు ఇంటర్నెట్ కనెక్షన్ పరిశీలించండి.", "Could not load classes. Check Firestore Rules and internet connection.")}</div>`;
-      return [];
-    }
+  $("#generateRolls").onclick=generate;
+  async function loadList(){
+    try{
+      const snap=await getDocs(collection(db,"classes"));
+      const records=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>Number(a.classLevel)-Number(b.classLevel));
+      $("#classList").innerHTML=records.length?records.map(c=>`
+        <article class="detail-row"><strong>${safe(c.className||`Class ${c.classLevel}`)}</strong><span>${Number(c.strength||c.students?.length||0)} ${t("విద్యార్థులు","students")}</span><button class="text-link" data-edit="${safe(c.id)}">${t("మార్చండి","Edit")}</button></article>`).join(""):t("ఇంకా తరగతులు సృష్టించలేదు.","No classes created yet.");
+      $("#classList").querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>loadClass(button.dataset.edit));
+    }catch(e){$("#classList").textContent=t("తరగతులు లోడ్ కాలేదు. Firestore Rules పరిశీలించండి.","Could not load classes. Check Firestore Rules.");}
   }
-
-  form.onsubmit = async event => {
+  async function loadClass(id){
+    try{
+      const snap=await getDoc(doc(db,"classes",id));
+      if(!snap.exists())return;
+      const data=snap.data();
+      $("#className").value=data.className||`Class ${data.classLevel}`;
+      students=Array.isArray(data.students)?data.students.map((s,i)=>({...s,roll:String(i+1).padStart(2,"0")})):[];
+      $("#classStrength").value=students.length;
+      editing=true; drawStudents(); message(t("తరగతి వివరాలు మార్చడానికి సిద్ధంగా ఉన్నాయి.","Class loaded for editing."),true);
+      $("#classForm").scrollIntoView({behavior:"smooth",block:"start"});
+    }catch(e){message(t("తరగతి వివరాలు తెరవలేకపోయాం.","Could not load this class."));}
+  }
+  $("#classForm").onsubmit=async event=>{
     event.preventDefault();
-    const classLevel = Number(main.querySelector("#classLevel").value);
-    const section = main.querySelector("#classSection").value.trim().toUpperCase();
-    const academicYear = main.querySelector("#classAcademicYear").value.trim();
-    if (![1, 2, 3, 4, 5].includes(classLevel)) {
-      showMessage(T("1 నుంచి 5 తరగతులలో ఒకదాన్ని ఎంచుకోండి.", "Select a class from 1 to 5."));
-      return;
-    }
-    if (!/^[A-Z0-9]{1,4}$/.test(section)) {
-      showMessage(T("Sectionలో 1–4 ఆంగ్ల అక్షరాలు లేదా సంఖ్యలు మాత్రమే నమోదు చేయండి.", "Enter 1–4 English letters or numbers for the section."));
-      return;
-    }
-    if (!/^\d{4}-\d{2}$/.test(academicYear)) {
-      showMessage(T("విద్యా సంవత్సరం 2026-27 రూపంలో నమోదు చేయండి.", "Enter the academic year in 2026-27 format."));
-      return;
-    }
-
-    saveButton.disabled = true;
-    saveButton.textContent = T("సేవ్ అవుతోంది…", "Saving…");
-    try {
-      const snapshot = await getDocs(collection(db, "classes"));
-      const duplicate = snapshot.docs.some(item => {
-        const data = item.data();
-        return data.status !== "inactive" &&
-          Number(data.classLevel) === classLevel &&
-          String(data.section || "").toUpperCase() === section &&
-          String(data.academicYear || "") === academicYear;
-      });
-      if (duplicate) {
-        showMessage(T("ఈ తరగతి / సెక్షన్ ఈ విద్యా సంవత్సరానికి ఇప్పటికే ఉంది.", "This class section already exists for the selected academic year."));
-        return;
-      }
-      await addDoc(collection(db, "classes"), {
-        classLevel, section, academicYear,
-        status: "active",
-        createdBy: profile.uid,
-        createdAt: serverTimestamp()
-      });
-      form.reset();
-      main.querySelector("#classAcademicYear").value = academicYear;
-      showMessage(T("తరగతి సెక్షన్ విజయవంతంగా చేర్చబడింది.", "Class section added successfully."), "success");
-      await loadClasses();
-    } catch (error) {
-      showMessage(T("తరగతి సేవ్ కాలేదు. Firestore Rules మరియు Head Master అనుమతులు పరిశీలించండి.", "Could not save the class. Check Firestore Rules and Head Master permissions."));
-    } finally {
-      saveButton.disabled = false;
-      saveButton.textContent = T("తరగతిని చేర్చండి", "Add Class Section");
-    }
+    const className=$("#className").value;
+    if(!students.length) {message(t("ముందుగా Roll Numbers సృష్టించండి.","Generate roll numbers first."));return;}
+    if(students.some(s=>!String(s.name||"").trim()||!/^\d{2}-\d{2}-\d{4}$/.test(s.dob||""))){message(t("ప్రతి విద్యార్థి పేరు, సరైన DOB నమోదు చేయండి.","Enter each student's name and DOB in DD-MM-YYYY format."));return;}
+    const button=$("#saveClass");button.disabled=true;
+    try{
+      const classLevel=Number(className.replace("Class ",""));
+      await setDoc(doc(db,"classes",className),{className,classLevel,strength:students.length,students:students.map(s=>({roll:s.roll,name:s.name.trim(),dob:s.dob})),status:"active",updatedAt:serverTimestamp(),...(editing?{}:{createdAt:serverTimestamp(),createdBy:state.headMasterProfile?.uid||null})},{merge:true});
+      editing=false;message(t("తరగతి విజయవంతంగా సేవ్ అయింది.","Class saved successfully."),true);await loadList();
+    }catch(e){message(t("సేవ్ కాలేదు. Firestore Rules / Permissions పరిశీలించండి.","Save failed. Check Firestore Rules and permissions."));}
+    finally{button.disabled=false;}
   };
-
-  loadClasses();
+  loadList();
 }
