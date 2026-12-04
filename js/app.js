@@ -14,15 +14,6 @@ document.querySelector("#languageToggle").addEventListener("click", () => {
   language = language === "te" ? "en" : "te";
   localStorage.setItem("dmb-language", language);
   
-const footerTrigger=document.querySelector("#footerTrigger");
-if(footerTrigger){
-  let holdTimer=null;
-  const cancelHold=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;};
-  footerTrigger.addEventListener("pointerdown",()=>{cancelHold();holdTimer=setTimeout(()=>{currentRole="superadmin";renderSuperAdminLogin();},900);});
-  ["pointerup","pointerleave","pointercancel"].forEach(name=>footerTrigger.addEventListener(name,cancelHold));
-  footerTrigger.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();currentRole="superadmin";renderSuperAdminLogin();}});
-}
-
 renderWelcome();
   document.querySelector("#languageToggle").textContent = language === "te" ? "English" : "తెలుగు";
 });
@@ -193,4 +184,13 @@ onAuthStateChanged(auth,user=>{if(!user){currentUser=null;return;}currentUser=us
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./service-worker.js").catch(() => {});
 }
+const footerTrigger=document.querySelector("#footerTrigger");
+if(footerTrigger){
+  let holdTimer=null;
+  const cancelHold=()=>{if(holdTimer)clearTimeout(holdTimer);holdTimer=null;};
+  footerTrigger.addEventListener("pointerdown",()=>{cancelHold();holdTimer=setTimeout(()=>{currentRole="superadmin";renderSuperAdminLogin();},900);});
+  ["pointerup","pointerleave","pointercancel"].forEach(name=>footerTrigger.addEventListener(name,cancelHold));
+  footerTrigger.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();currentRole="superadmin";renderSuperAdminLogin();}});
+}
+
 renderWelcome();
