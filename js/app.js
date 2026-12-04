@@ -1,1 +1,170 @@
-import "./core/app.js";
+import { auth, db, functions } from "./firebase-client.js";
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+import { doc, getDoc, getDocs, collection, query, where } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-functions.js";
+
+const view = document.querySelector("#view");
+const t = (te, en) => language === "te" ? te : en;
+let language = localStorage.getItem("dmb-language") || "te";
+let currentRole = "";
+let currentUser = null;
+let teacherLoginId = "";
+
+document.querySelector("#languageToggle").addEventListener("click", () => {
+  language = language === "te" ? "en" : "te";
+  localStorage.setItem("dmb-language", language);
+  renderWelcome();
+  document.querySelector("#languageToggle").textContent = language === "te" ? "English" : "తెలుగు";
+});
+document.querySelector("#themeToggle").addEventListener("click", () => {
+  document.body.classList.toggle("dark");
+  localStorage.setItem("dmb-theme", document.body.classList.contains("dark") ? "dark" : "light");
+});
+if (localStorage.getItem("dmb-theme") === "dark") document.body.classList.add("dark");
+document.querySelector("#homeLink").addEventListener("click", e => { e.preventDefault(); renderWelcome(); });
+
+function shell(title, subtitle, body) {
+  view.innerHTML = body;
+}
+function renderWelcome() {
+  currentRole = "";
+  shell("", "", `
+    <section class="hero">
+      <span class="eyebrow">${t("మన భవిష్యత్తు… మన గర్వం!","OUR FUTURE… OUR PRIDE!")}</span>
+      <h1>${t("డిజిటల్ మన బడి","Digital Mana Badi")}</h1>
+      <p>${t("మీ పాత్రను ఎంచుకుని కొనసాగించండి","Select your role to continue")}</p>
+    </section>
+    <section class="role-grid">
+      <button class="role-card" data-role="headmaster"><span class="role-icon">🏫</span><strong>${t("ప్రధానోపాధ్యాయులు","Head Master")}</strong><small>${t("ఉపాధ్యాయులు, తరగతులు మరియు పాఠశాల నిర్వహణ","Manage teachers, classes and school")}</small></button>
+      <button class="role-card" data-role="teacher"><span class="role-icon">📚</span><strong>${t("ఉపాధ్యాయులు","Teacher")}</strong><small>${t("మీ తరగతులు మరియు కేటాయించిన విషయాలు","Your assigned classes and subjects")}</small></button>
+      <button class="role-card" data-role="parent"><span class="role-icon">👨‍👩‍👧</span><strong>${t("తల్లిదండ్రులు","Parent")}</strong><small>${t("విద్యార్థి వివరాలు త్వరలో","Student information coming soon")}</small></button>
+    </section>`);
+  view.querySelectorAll("[data-role]").forEach(button => button.addEventListener("click", () => {
+    const role = button.dataset.role;
+    if (role === "parent") return showMessage(t("తల్లిదండ్రుల లాగిన్ తదుపరి దశలో అందుబాటులోకి వస్తుంది.","Parent access will be added in a later phase."));
+    currentRole = role;
+    role === "headmaster" ? renderHeadMasterLogin() : renderTeacherLogin();
+  }));
+}
+function showMessage(message, kind="notice") {
+  const old = view.querySelector(".notice,.error,.success");
+  if (old) old.remove();
+  const p = document.createElement("p"); p.className = kind; p.textContent = message;
+  view.prepend(p);
+}
+function renderHeadMasterLogin() {
+  shell("", "", `
+    <button class="back" id="back">← ${t("వెనక్కి","Back")}</button>
+    <form class="form-card" id="hmLogin">
+      <h2>${t("ప్రధానోపాధ్యాయుల లాగిన్","Head Master Login")}</h2>
+      <p class="subtext">${t("మీ పాఠశాల నిర్వాహక ఖాతాతో లాగిన్ అవ్వండి","Sign in with your school administrator account")}</p>
+      <div class="field"><label>${t("ఇమెయిల్","Email")}</label><input name="email" type="email" autocomplete="username" required></div>
+      <div class="field"><label>${t("పాస్‌వర్డ్","Password")}</label><input name="password" type="password" autocomplete="current-password" required></div>
+      <button class="primary full" type="submit">${t("లాగిన్","Sign in")}</button><div id="formMessage"></div>
+    </form>`);
+  view.querySelector("#back").onclick = renderWelcome;
+  view.querySelector("#hmLogin").addEventListener("submit", async e => {
+    e.preventDefault(); const form=e.currentTarget; const button=form.querySelector("button[type=submit]"); button.disabled=true;
+    try {
+      const credential=await signInWithEmailAndPassword(auth,form.email.value.trim(),form.password.value);
+      const adminSnap=await getDoc(doc(db,"platformAdmins",credential.user.uid));
+      if(!adminSnap.exists() || adminSnap.data().role!=="HEAD_MASTER" || adminSnap.data().status!=="active") {
+        await signOut(auth); throw new Error(t("ఈ ఖాతాకు ప్రధానోపాధ్యాయుల అనుమతి లేదు.","This account is not an active Head Master."));
+      }
+      currentUser=credential.user; renderHeadMasterDashboard();
+    } catch(error) { form.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`; button.disabled=false; }
+  });
+}
+function renderTeacherLogin() {
+  shell("", "", `
+    <button class="back" id="back">← ${t("వెనక్కి","Back")}</button>
+    <form class="form-card" id="teacherLogin">
+      <h2>${t("ఉపాధ్యాయుల లాగిన్","Teacher Login")}</h2><p class="subtext">${t("మొబైల్ నంబర్ మరియు PIN నమోదు చేయండి","Enter your mobile number and PIN")}</p>
+      <div class="field"><label>${t("మొబైల్ నంబర్","Mobile Number")}</label><input name="mobile" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" required></div>
+      <div class="field"><label>PIN</label><input name="pin" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" required></div>
+      <button class="primary full" type="submit">${t("కొనసాగించండి","Continue")}</button><div id="formMessage"></div>
+    </form>`);
+  view.querySelector("#back").onclick=renderWelcome;
+  view.querySelector("#teacherLogin").addEventListener("submit",async e=>{
+    e.preventDefault(); const form=e.currentTarget; const button=form.querySelector("button[type=submit]"); button.disabled=true;
+    try {
+      teacherLoginId=form.mobile.value.trim();
+      const result=await httpsCallable(functions,"teacherLogin")({mobile:teacherLoginId,pin:form.pin.value});
+      if(result.data.requiresPinSetup) return renderTeacherPinSetup(teacherLoginId,form.pin.value);
+      const {user}=await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js");
+      const {signInWithCustomToken}=await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js");
+      const credential=await signInWithCustomToken(auth,result.data.customToken);
+      currentUser=credential.user; renderTeacherDashboard(teacherLoginId);
+    } catch(error) { form.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`; button.disabled=false; }
+  });
+}
+function renderTeacherPinSetup(mobile,masterPin) {
+  shell("", "", `<form class="form-card" id="pinSetup"><h2>${t("కొత్త PIN సెట్ చేయండి","Set Your New PIN")}</h2><p class="subtext">${t("మొదటి లాగిన్ కోసం మీ వ్యక్తిగత 4 అంకెల PIN సెట్ చేయండి.","Create your personal 4-digit PIN for future logins.")}</p><div class="field"><label>${t("కొత్త 4 అంకెల PIN","New 4-digit PIN")}</label><input name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div><div class="field"><label>${t("PIN మళ్లీ నమోదు చేయండి","Confirm PIN")}</label><input name="confirm" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required></div><button class="primary full">${t("PIN సేవ్ చేయండి","Save PIN")}</button><div id="formMessage"></div></form>`);
+  view.querySelector("#pinSetup").onsubmit=async e=>{
+    e.preventDefault();const f=e.currentTarget,b=f.querySelector("button");
+    if(f.pin.value!==f.confirm.value){f.querySelector("#formMessage").innerHTML='<p class="error">PINs do not match.</p>';return;}
+    b.disabled=true;
+    try{const result=await httpsCallable(functions,"setTeacherPin")({mobile,masterPin,newPin:f.pin.value});
+      const {signInWithCustomToken}=await import("https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js");
+      const credential=await signInWithCustomToken(auth,result.data.customToken);currentUser=credential.user;renderTeacherDashboard(mobile);
+    }catch(error){f.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;b.disabled=false;}
+  };
+}
+async function renderHeadMasterDashboard() {
+  shell("", "", '<div class="loading">Loading school dashboard…</div>');
+  try{
+    const [teachers,classes]=await Promise.all([getDocs(collection(db,"teachers")),getDocs(collection(db,"classes"))]);
+    const teacherRows=teachers.docs.map(d=>({id:d.id,...d.data()}));
+    const classRows=classes.docs.map(d=>({id:d.id,...d.data()}));
+    shell("", "", `
+      <div class="dashboard-head"><div><h1>${t("ప్రధానోపాధ్యాయుల డాష్‌బోర్డ్","Head Master Dashboard")}</h1><p>${t("పాఠశాల నిర్వహణ","School administration")}</p></div><button class="secondary" id="logout">${t("లాగ్ అవుట్","Log out")}</button></div>
+      <div class="action-row"><button class="primary" id="newTeacher">＋ ${t("ఉపాధ్యాయుడిని చేర్చండి","Add Teacher")}</button><button class="secondary" id="newClass">＋ ${t("తరగతిని సృష్టించండి","Create Class")}</button></div>
+      <section class="panel"><div class="panel-head"><h2>${t("తరగతులు","Classes")}</h2><b>${classRows.length}</b></div><div class="data-list">${classRows.length?classRows.map(c=>`<div class="data-item"><div><strong>${escapeHtml(c.className||c.id)}</strong><small>${Number(c.strength)||0} students</small></div><span>›</span></div>`).join(""):'<div class="empty">No classes created yet.</div>'}</div></section>
+      <section class="panel"><div class="panel-head"><h2>${t("ఉపాధ్యాయులు","Teachers")}</h2><b>${teacherRows.length}</b></div><div class="data-list">${teacherRows.length?teacherRows.map(x=>`<div class="data-item"><div><strong>${escapeHtml(x.name||"Teacher")}</strong><small>${escapeHtml(x.mobile||x.id)} · ${(x.assignments||[]).length} classes</small></div><span>${escapeHtml(x.status||"active")}</span></div>`).join(""):'<div class="empty">No teachers added yet.</div>'}</div></section>`);
+    view.querySelector("#logout").onclick=async()=>{await signOut(auth);currentUser=null;renderWelcome();};
+    view.querySelector("#newTeacher").onclick=renderCreateTeacher;
+    view.querySelector("#newClass").onclick=()=>renderCreateClass(classRows);
+  }catch(error){shell("", "", `<p class="error">${escapeHtml(error.message)}</p><button class="secondary" id="retry">Retry</button>`);view.querySelector("#retry").onclick=renderHeadMasterDashboard;}
+}
+async function renderCreateTeacher(){
+  const classesSnap=await getDocs(collection(db,"classes"));
+  const classes=classesSnap.docs.map(d=>({id:d.id,...d.data()}));
+  const subjects=["Telugu","Hindi","English","Maths","EVS","Computers","GS","Social","Vedic Maths"];
+  shell("", "", `<button class="back" id="back">← Back to dashboard</button><form class="form-card" id="teacherForm"><h2>Add Teacher</h2><p class="subtext">Create teacher account and assign classes and subjects.</p><div class="field"><label>Teacher Name</label><input name="name" required maxlength="80"></div><div class="form-grid"><div class="field"><label>Gender</label><select name="gender" required><option value="">Select</option><option>Female</option><option>Male</option><option>Other</option></select></div><div class="field"><label>Mobile Number</label><input name="mobile" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></div></div><div class="field"><label>Date of Birth</label><input name="dob" type="date" required></div><div class="field"><label>Class and Subject Assignments</label><div class="check-grid">${classes.map(c=>`<label class="check-item"><input type="checkbox" name="class" value="${escapeHtml(c.id)}"> ${escapeHtml(c.className||c.id)}</label>`).join("")}</div></div><div id="subjectArea"></div><button class="primary full">Create Teacher</button><div id="formMessage"></div></form>`);
+  view.querySelector("#back").onclick=renderHeadMasterDashboard;
+  const f=view.querySelector("#teacherForm");
+  f.querySelectorAll('input[name="class"]').forEach(ch=>ch.addEventListener("change",()=>{
+    const selected=[...f.querySelectorAll('input[name="class"]:checked')];
+    view.querySelector("#subjectArea").innerHTML=selected.map(c=>`<div class="field"><label>${escapeHtml(classes.find(x=>x.id===c.value)?.className||c.value)} — Subjects</label><div class="check-grid">${subjects.map(s=>`<label class="check-item"><input type="checkbox" name="subject-${escapeHtml(c.value)}" value="${s}"> ${s}</label>`).join("")}</div></div>`).join("");
+  }));
+  f.onsubmit=async e=>{
+    e.preventDefault();const b=f.querySelector("button[type=submit]")||f.querySelector("button.primary");b.disabled=true;
+    const assignments=[...f.querySelectorAll('input[name="class"]:checked')].map(c=>({classId:c.value,subjects:[...f.querySelectorAll('input[name="subject-'+CSS.escape(c.value)+'"]:checked')].map(s=>s.value)}));
+    if(!assignments.length||assignments.some(a=>!a.subjects.length)){f.querySelector("#formMessage").innerHTML='<p class="error">Select at least one class and one subject for each class.</p>';b.disabled=false;return;}
+    try{const result=await httpsCallable(functions,"createTeacher")({name:f.name.value.trim(),gender:f.gender.value,mobile:f.mobile.value.trim(),dob:f.dob.value,assignments});
+      shell("", "", `<section class="form-card"><h2>Teacher created</h2><p class="success">Save this initial Master PIN and share it privately with the teacher. It will not be shown again.</p><div class="notice">Mobile: <b>${escapeHtml(result.data.mobile)}</b><br>Master PIN: <b>${escapeHtml(result.data.masterPin)}</b></div><button class="primary full" id="done">Back to dashboard</button></section>`);view.querySelector("#done").onclick=renderHeadMasterDashboard;
+    }catch(error){f.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;b.disabled=false;}
+  };
+}
+async function renderCreateClass(existing){
+  shell("", "", `<button class="back" id="back">← Back to dashboard</button><form class="form-card" id="classForm"><h2>Create Class</h2><p class="subtext">Classes 1–5 only. No sections or academic year.</p><div class="field"><label>Class</label><select name="level" required><option value="">Select class</option>${[1,2,3,4,5].map(n=>`<option value="${n}">Class ${n}</option>`).join("")}</select></div><div class="field"><label>Student Strength</label><input name="strength" type="number" min="1" max="100" required></div><div id="students"></div><button class="primary full">Save Class</button><div id="formMessage"></div></form>`);
+  view.querySelector("#back").onclick=renderHeadMasterDashboard;
+  const f=view.querySelector("#classForm");
+  f.strength.addEventListener("input",()=>{const n=Math.min(100,Math.max(0,Number(f.strength.value)||0));view.querySelector("#students").innerHTML=Array.from({length:n},(_,i)=>`<div class="student-row"><input name="studentName" placeholder="Roll ${i+1} — Student name" required><input name="studentDob" type="date" aria-label="Date of birth"></div>`).join("");});
+  f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector(".primary");b.disabled=true;
+    const level=Number(f.level.value),students=[...f.querySelectorAll('input[name="studentName"]')].map((el,i)=>({rollNumber:i+1,name:el.value.trim(),dob:f.querySelectorAll('input[name="studentDob"]')[i].value||""}));
+    try{await httpsCallable(functions,"createClass")({classLevel:level,strength:students.length,students});renderHeadMasterDashboard();}
+    catch(error){f.querySelector("#formMessage").innerHTML=`<p class="error">${escapeHtml(error.message)}</p>`;b.disabled=false;}
+  };
+}
+async function renderTeacherDashboard(mobile){
+  shell("", "", '<div class="loading">Loading your classes…</div>');
+  try{const snap=await getDoc(doc(db,"teachers",mobile));if(!snap.exists())throw new Error("Teacher profile not found.");
+    const teacher=snap.data();const classIds=(teacher.assignments||[]).map(a=>a.classId);
+    shell("", "", `<div class="dashboard-head"><div><h1>Welcome, ${escapeHtml(teacher.name)}</h1><p>Teacher Dashboard</p></div><button class="secondary" id="logout">Log out</button></div><section class="panel"><h2>Your Assigned Classes</h2><div class="data-list">${(teacher.assignments||[]).map(a=>`<div class="data-item"><div><strong>${escapeHtml(a.className||a.classId)}</strong><small>${a.subjects.map(escapeHtml).join(" · ")}</small></div></div>`).join("")||'<div class="empty">No classes assigned.</div>'}</div></section>`);
+    view.querySelector("#logout").onclick=async()=>{await signOut(auth);renderWelcome();};
+  }catch(error){shell("", "", `<p class="error">${escapeHtml(error.message)}</p><button class="secondary" id="logout">Log out</button>`);view.querySelector("#logout").onclick=async()=>{await signOut(auth);renderWelcome();};}
+}
+function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+onAuthStateChanged(auth,user=>{if(!user){currentUser=null;return;}currentUser=user;});
+renderWelcome();

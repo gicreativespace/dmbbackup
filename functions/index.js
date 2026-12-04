@@ -1,205 +1,119 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
-
 admin.initializeApp();
 const db = admin.firestore();
 const auth = admin.auth();
 const REGION = "asia-south1";
-const ACCOUNT_COLLECTION = "loginAccounts";
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_ATTEMPTS = 5;
-
-function cleanId(value) {
-  return String(value || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 40);
+const cleanMobile = value => String(value || "").replace(/\D/g, "").slice(-10);
+const pinHash = (pin, salt) => crypto.scryptSync(String(pin), salt, 64).toString("hex");
+const makePinHash = pin => { const salt=crypto.randomBytes(16).toString("hex"); return {salt,hash:pinHash(pin,salt)}; };
+const matches = (pin, account) => {
+  const actual=Buffer.from(pinHash(pin,account.pinSalt),"hex");
+  const expected=Buffer.from(account.pinHash||"","hex");
+  return actual.length===expected.length && crypto.timingSafeEqual(actual,expected);
+};
+async function requireHeadMaster(request) {
+  if (!request.auth?.uid) throw new HttpsError("unauthenticated","Please sign in.");
+  const snap=await db.collection("platformAdmins").doc(request.auth.uid).get();
+  if(!snap.exists || snap.data().role!=="HEAD_MASTER" || snap.data().status!=="active")
+    throw new HttpsError("permission-denied","Active Head Master access required.");
+  return request.auth.uid;
 }
-function accountKey(role, loginId) {
-  return role + "_" + cleanId(loginId);
+function masterPinFromDob(dob) {
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob||""));
+  if(!m) throw new HttpsError("invalid-argument","Valid date of birth is required.");
+  const dd=m[3],mm=m[2],yy=m[1].slice(-2);
+  const n=919720-Number(dd+mm+yy);
+  if(n<100000||n>999999) throw new HttpsError("invalid-argument","Date of birth cannot generate a valid Master PIN.");
+  return String(n);
 }
-function makeHash(pin, salt) {
-  return crypto.scryptSync(String(pin), salt, 64).toString("hex");
+function validateAssignments(assignments) {
+  if(!Array.isArray(assignments)||!assignments.length) throw new HttpsError("invalid-argument","Assign at least one class.");
+  for(const a of assignments) {
+    if(!/^class-[1-5]$/.test(String(a.classId)) || !Array.isArray(a.subjects) || !a.subjects.length)
+      throw new HttpsError("invalid-argument","Select at least one subject for every assigned class.");
+    if(a.subjects.some(s=>typeof s!=="string"||s.length>40)) throw new HttpsError("invalid-argument","Invalid subject.");
+  }
 }
-function matches(pin, salt, hash) {
-  const actual = Buffer.from(makeHash(pin, salt), "hex");
-  const expected = Buffer.from(String(hash || ""), "hex");
-  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
-}
-function validPin(pin) {
-  return /^[0-9]{4}$/.test(String(pin || ""));
-}
-function pinPair(pin) {
-  const salt = crypto.randomBytes(16).toString("hex");
-  return { salt, hash: makeHash(pin, salt) };
-}
-function limiterKey(request, role, loginId) {
-  const ip = request.rawRequest?.ip || "unknown";
-  return crypto.createHash("sha256").update(role + "|" + loginId + "|" + ip).digest("hex");
-}
-async function consumeAttempt(request, role, loginId) {
-  const ref = db.collection("loginRateLimits").doc(limiterKey(request, role, loginId));
-  const now = Date.now();
-  await db.runTransaction(async tx => {
-    const snap = await tx.get(ref);
-    const data = snap.exists ? snap.data() : {};
-    const started = Number(data.startedAt || 0);
-    const attempts = started && now - started < WINDOW_MS ? Number(data.attempts || 0) : 0;
-    if (attempts >= MAX_ATTEMPTS) throw new HttpsError("resource-exhausted", "Too many attempts.");
-    tx.set(ref, { startedAt: attempts ? started : now, attempts: attempts + 1, expiresAt: admin.firestore.Timestamp.fromMillis(now + WINDOW_MS) });
+exports.createTeacher = onCall({region:REGION,maxInstances:5},async request=>{
+  const creator=await requireHeadMaster(request);
+  const name=String(request.data?.name||"").trim().slice(0,80);
+  const gender=String(request.data?.gender||"").trim();
+  const mobile=cleanMobile(request.data?.mobile);
+  const dob=String(request.data?.dob||"");
+  const assignments=request.data?.assignments;
+  if(name.length<2||!/^[0-9]{10}$/.test(mobile)||!["Male","Female","Other"].includes(gender))
+    throw new HttpsError("invalid-argument","Enter valid teacher details.");
+  validateAssignments(assignments);
+  const masterPin=masterPinFromDob(dob);
+  const teacherRef=db.collection("teachers").doc(mobile);
+  const accountRef=db.collection("teacherAccounts").doc(mobile);
+  const existing=await teacherRef.get();
+  if(existing.exists) throw new HttpsError("already-exists","A teacher with this mobile number already exists.");
+  const uid="teacher_"+mobile;
+  const hashed=makePinHash(masterPin);
+  const normalized=[];
+  for(const a of assignments) {
+    const classRef=db.collection("classes").doc(a.classId);
+    const classSnap=await classRef.get();
+    if(!classSnap.exists) throw new HttpsError("failed-precondition","Create the assigned class before assigning a teacher.");
+    normalized.push({classId:a.classId,className:classSnap.data().className,subjects:[...new Set(a.subjects)]});
+  }
+  const batch=db.batch();
+  batch.create(teacherRef,{uid,name,gender,mobile,dob,assignments:normalized,status:"active",createdBy:creator,createdAt:admin.firestore.FieldValue.serverTimestamp()});
+  batch.create(accountRef,{uid,mobile,pinSalt:hashed.salt,pinHash:hashed.hash,mustChangePin:true,status:"active",createdAt:admin.firestore.FieldValue.serverTimestamp()});
+  for(const a of normalized) batch.update(db.collection("classes").doc(a.classId),{teacherUids:admin.firestore.FieldValue.arrayUnion(uid)});
+  await batch.commit();
+  return {mobile,masterPin};
+});
+exports.createClass = onCall({region:REGION,maxInstances:5},async request=>{
+  const creator=await requireHeadMaster(request);
+  const level=Number(request.data?.classLevel),students=request.data?.students;
+  if(!Number.isInteger(level)||level<1||level>5||!Array.isArray(students)||students.length<1||students.length>100||Number(request.data?.strength)!==students.length)
+    throw new HttpsError("invalid-argument","Choose Class 1–5 and enter the correct student strength.");
+  const cleanStudents=students.map((s,i)=>{
+    const name=String(s?.name||"").trim().slice(0,80);
+    if(name.length<2) throw new HttpsError("invalid-argument","Every student must have a name.");
+    return {rollNumber:i+1,name,dob:String(s?.dob||"")};
+  });
+  const ref=db.collection("classes").doc("class-"+level);
+  const snap=await ref.get();
+  if(snap.exists) throw new HttpsError("already-exists","This class already exists. Edit support will be added next.");
+  await ref.create({classId:"class-"+level,className:"Class "+level,classLevel:level,strength:cleanStudents.length,students:cleanStudents,teacherUids:[],status:"active",createdBy:creator,createdAt:admin.firestore.FieldValue.serverTimestamp(),updatedAt:admin.firestore.FieldValue.serverTimestamp()});
+  return {classId:ref.id};
+});
+async function loginRateLimit(mobile) {
+  const ref=db.collection("teacherLoginLimits").doc(crypto.createHash("sha256").update(mobile).digest("hex"));
+  const now=Date.now();
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref),data=snap.exists?snap.data():{};
+    const start=Number(data.start||0),count=start&&now-start<60000?Number(data.count||0):0;
+    if(count>=5) throw new HttpsError("resource-exhausted","Too many attempts. Try again after 60 seconds.");
+    tx.set(ref,{start:count?start:now,count:count+1,expiresAt:admin.firestore.Timestamp.fromMillis(now+60000)});
   });
   return ref;
 }
-async function clearAttempts(ref) { await ref.delete().catch(() => {}); }
-async function activeHeadMaster(uid) {
-  const snap = await db.collection("platformAdmins").doc(uid).get();
-  return snap.exists && snap.data().role === "HEAD_MASTER" && snap.data().status === "active";
-}
-function assertPinRole(role) {
-  if (!["headmaster", "teacher", "parent"].includes(role)) throw new HttpsError("invalid-argument", "Unsupported login role.");
-}
-function tokenFor(account, role, loginId) {
-  return auth.createCustomToken(account.uid, {
-    role: role === "headmaster" ? "HEAD_MASTER" : role === "teacher" ? "TEACHER" : "PARENT",
-    loginRole: role,
-    loginId
-  });
-}
-
-exports.loginWithPin = onCall({ region: REGION, maxInstances: 10 }, async request => {
-  const role = String(request.data?.role || "").toLowerCase();
-  assertPinRole(role);
-  const loginId = cleanId(request.data?.loginId);
-  const pin = String(request.data?.pin || "");
-  if (!loginId || !validPin(pin)) throw new HttpsError("invalid-argument", "Enter your ID and 4-digit PIN.");
-  const rateRef = await consumeAttempt(request, role, loginId);
-  const ref = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
-  const snap = await ref.get();
-  if (!snap.exists) throw new HttpsError("unauthenticated", "Invalid login details.");
-  const account = snap.data();
-  if (account.role !== role || account.loginId !== loginId || account.status !== "active") {
-    throw new HttpsError("failed-precondition", "Account is not active.");
-  }
-  if (!matches(pin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid login details.");
-  if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
-  await clearAttempts(rateRef);
-  if (account.mustChangePin === true) return { requiresPinSetup: true };
-  return { requiresPinSetup: false, customToken: await tokenFor(account, role, loginId) };
+exports.teacherLogin = onCall({region:REGION,maxInstances:10},async request=>{
+  const mobile=cleanMobile(request.data?.mobile),pin=String(request.data?.pin||"");
+  if(!/^[0-9]{10}$/.test(mobile)||!/^[0-9]{4,6}$/.test(pin)) throw new HttpsError("invalid-argument","Enter mobile number and valid PIN.");
+  const limit=await loginRateLimit(mobile);
+  const ref=db.collection("teacherAccounts").doc(mobile),snap=await ref.get();
+  if(!snap.exists||snap.data().status!=="active") throw new HttpsError("unauthenticated","Invalid login details.");
+  const account=snap.data();
+  if(!matches(pin,account)) throw new HttpsError("unauthenticated","Invalid login details.");
+  await limit.delete().catch(()=>{});
+  if(account.mustChangePin) return {requiresPinSetup:true};
+  return {requiresPinSetup:false,customToken:await auth.createCustomToken(account.uid,{loginRole:"teacher",loginId:mobile})};
 });
-
-exports.completePinSetup = onCall({ region: REGION, maxInstances: 10 }, async request => {
-  const role = String(request.data?.role || "").toLowerCase();
-  assertPinRole(role);
-  const loginId = cleanId(request.data?.loginId);
-  const temporaryPin = String(request.data?.temporaryPin || "");
-  const newPin = String(request.data?.newPin || "");
-  if (!loginId || !validPin(temporaryPin) || !validPin(newPin) || temporaryPin === newPin) {
-    throw new HttpsError("invalid-argument", "Enter valid temporary and new PINs. They must be different.");
-  }
-  const rateRef = await consumeAttempt(request, role, loginId);
-  const ref = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
-  const result = await db.runTransaction(async tx => {
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw new HttpsError("unauthenticated", "Invalid login details.");
-    const account = snap.data();
-    if (account.role !== role || account.loginId !== loginId || account.status !== "active" || account.mustChangePin !== true) {
-      throw new HttpsError("failed-precondition", "PIN setup is not available for this account.");
-    }
-    if (!matches(temporaryPin, account.pinSalt, account.pinHash)) throw new HttpsError("unauthenticated", "Invalid temporary PIN.");
-    if (role === "headmaster" && !(await activeHeadMaster(account.uid))) throw new HttpsError("permission-denied", "Head Master account is not active.");
-    const next = pinPair(newPin);
-    tx.update(ref, {
-      pinSalt: next.salt,
-      pinHash: next.hash,
-      mustChangePin: false,
-      pinUpdatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      temporaryPinChangedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    return { uid: account.uid };
-  });
-  await clearAttempts(rateRef);
-  return { customToken: await auth.createCustomToken(result.uid, {
-    role: role === "headmaster" ? "HEAD_MASTER" : role === "teacher" ? "TEACHER" : "PARENT",
-    loginRole: role,
-    loginId
-  }) };
-});
-
-
-exports.enrollHeadMasterPin = onCall({ region: REGION, maxInstances: 5 }, async request => {
-  const uid = request.auth?.uid;
-  if (!uid || !(await activeHeadMaster(uid))) {
-    throw new HttpsError("permission-denied", "Only an active Head Master can activate PIN login.");
-  }
-  const mobile = String(request.data?.mobile || "").replace(/\D/g, "").slice(-10);
-  if (!/^[0-9]{10}$/.test(mobile)) throw new HttpsError("invalid-argument", "Enter a valid 10-digit mobile number.");
-  const ref = db.collection(ACCOUNT_COLLECTION).doc(accountKey("headmaster", mobile));
-  if ((await ref.get()).exists) throw new HttpsError("already-exists", "PIN login is already activated.");
-  const temporaryPin = String(crypto.randomInt(1000, 10000));
-  const hashed = pinPair(temporaryPin);
-  await ref.create({
-    uid, role: "headmaster", loginId: mobile, mobile,
-    pinSalt: hashed.salt, pinHash: hashed.hash,
-    mustChangePin: true, status: "active",
-    createdBy: uid, createdAt: admin.firestore.FieldValue.serverTimestamp()
-  });
-  return { loginId: mobile, temporaryPin };
-});
-
-exports.createPinAccount = onCall({ region: REGION, maxInstances: 5 }, async request => {
-  if (!request.auth?.uid || !(await activeHeadMaster(request.auth.uid))) {
-    throw new HttpsError("permission-denied", "Only an active Head Master can create login accounts.");
-  }
-  const role = String(request.data?.role || "").toLowerCase();
-  if (!["teacher", "parent"].includes(role)) throw new HttpsError("invalid-argument", "Unsupported account role.");
-  const displayName = String(request.data?.displayName || "").trim().slice(0, 100);
-  const mobile = String(request.data?.mobile || "").replace(/\D/g, "").slice(-10);
-  const studentId = String(request.data?.studentId || "").trim().slice(0, 80);
-  if (!displayName || mobile.length !== 10) throw new HttpsError("invalid-argument", "Name and 10-digit mobile number are required.");
-  if (role === "parent" && !studentId) throw new HttpsError("invalid-argument", "A student must be linked to the parent account.");
-  if (role === "parent") {
-    const student = await db.collection("students").doc(studentId).get();
-    if (!student.exists) throw new HttpsError("failed-precondition", "Student record was not found.");
-  }
-  const counterRef = db.collection("loginCounters").doc(role);
-  const sequence = await db.runTransaction(async tx => {
-    const snap = await tx.get(counterRef);
-    const next = Number(snap.data()?.value || 0) + 1;
-    tx.set(counterRef, { value: next, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
-    return next;
-  });
-  const loginId = (role === "teacher" ? "TCH-" : "PAR-") + String(sequence).padStart(4, "0");
-  const temporaryPin = String(crypto.randomInt(1000, 10000));
-  const hashed = pinPair(temporaryPin);
-  let user;
-  try {
-    user = await auth.createUser({ displayName, disabled: false });
-    const account = {
-      uid: user.uid, role, loginId, displayName, mobile,
-      pinSalt: hashed.salt, pinHash: hashed.hash,
-      mustChangePin: true, status: "active",
-      createdBy: request.auth.uid,
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    };
-    if (role === "parent") account.studentId = studentId;
-    const accountRef = db.collection(ACCOUNT_COLLECTION).doc(accountKey(role, loginId));
-    const studentLinkRef = role === "parent" ? db.collection("parentStudentLinks").doc(studentId) : null;
-    await db.runTransaction(async tx => {
-      if (studentLinkRef) {
-        const link = await tx.get(studentLinkRef);
-        if (link.exists) throw new HttpsError("already-exists", "A parent account is already linked to this student.");
-      }
-      tx.create(accountRef, account);
-      if (studentLinkRef) {
-        tx.create(studentLinkRef, {
-          uid: user.uid, loginId, status: "active",
-          createdBy: request.auth.uid,
-          createdAt: admin.firestore.FieldValue.serverTimestamp()
-        });
-      }
-    });
-  } catch (error) {
-    if (user?.uid) await auth.deleteUser(user.uid).catch(() => {});
-    if (error instanceof HttpsError) throw error;
-    throw new HttpsError("internal", "Could not create the login account.");
-  }
-  return { role, loginId, temporaryPin, displayName };
+exports.setTeacherPin = onCall({region:REGION,maxInstances:10},async request=>{
+  const mobile=cleanMobile(request.data?.mobile),masterPin=String(request.data?.masterPin||""),newPin=String(request.data?.newPin||"");
+  if(!/^[0-9]{10}$/.test(mobile)||!/^[0-9]{6}$/.test(masterPin)||!/^[0-9]{4}$/.test(newPin)) throw new HttpsError("invalid-argument","Enter valid PIN details.");
+  const ref=db.collection("teacherAccounts").doc(mobile);
+  const snap=await ref.get();
+  if(!snap.exists||snap.data().status!=="active"||!snap.data().mustChangePin||!matches(masterPin,snap.data()))
+    throw new HttpsError("unauthenticated","Invalid Master PIN or account.");
+  const hashed=makePinHash(newPin);
+  await ref.update({pinSalt:hashed.salt,pinHash:hashed.hash,mustChangePin:false,pinUpdatedAt:admin.firestore.FieldValue.serverTimestamp()});
+  return {customToken:await auth.createCustomToken(snap.data().uid,{loginRole:"teacher",loginId:mobile})};
 });

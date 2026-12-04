@@ -3,66 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>
-    (() => {
-      const standaloneQuery = window.matchMedia("(display-mode: standalone)");
-      const updateDisplayMode = () => {
-        const installed = standaloneQuery.matches || navigator.standalone === true;
-        const mobileBrowser = !installed && window.matchMedia("(max-width: 700px)").matches;
-        document.documentElement.classList.toggle("is-installed-app", installed);
-        document.documentElement.classList.toggle("is-mobile-browser", mobileBrowser);
-      };
-      updateDisplayMode();
-      window.addEventListener("resize", updateDisplayMode, { passive: true });
-      standaloneQuery.addEventListener?.("change", updateDisplayMode);
-    })();
-  </script>
   <meta name="theme-color" content="#245b3d">
   <meta name="description" content="డిజిటల్ మన బడి — మన భవిష్యత్తు… మన గర్వం!">
   <title>డిజిటల్ మన బడి</title>
-  <link rel="icon" type="image/x-icon" href="assets/app-icons/favicon.ico">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/app-icons/favicon-32.png">
-  <link rel="apple-touch-icon" href="assets/app-icons/icon-192.png">
+  <link rel="icon" href="assets/app-icons/favicon.ico">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="css/styles.css?v=20261119-09">
-  <link rel="stylesheet" href="css/welcome-screen.css?v=20261119-01">
-  <link rel="stylesheet" href="css/social-ribbon.css?v=20261118-43">
-  <link rel="stylesheet" href="css/headmaster-login.css?v=20261203-pin-login-01">
-  <link rel="stylesheet" href="css/tribute-splash.css?v=20261119-07">
-  <link rel="preload" as="image" href="assets/branding/tribute/b-v-raju.jpg" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/branding/tribute/c-v-p-murthy-raju.jpg" fetchpriority="high">
-  <link rel="preload" as="image" href="assets/branding/tribute/d-n-raju.jpg" fetchpriority="high">
-  <script>
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      navigator.serviceWorker.register("./service-worker.js").catch(() => {});
-    }
-  </script>
+  <link rel="stylesheet" href="css/app.css">
 </head>
-<body class="tribute-splash-pending">
-  <div id="app" class="app-shell">
+<body>
+  <div id="app">
     <header class="topbar">
-      <button class="brand-button" id="brandHome" aria-label="Home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-copy"><strong id="appName">BVR · CVPMR · DNR</strong><small id="tagline">DIGITAL MANA BADI</small></span>
-      </button>
-      <div class="top-actions">
-        <button class="icon-button" id="languageToggle" aria-label="Choose language" title="భాష">文</button>
-        <button class="icon-button" id="themeToggle" aria-label="Choose theme" title="థీమ్">☾</button>
-      </div>
+      <a class="brand" href="#" id="homeLink"><img src="assets/branding/digital-mana-badi-logo.png" alt="డిజిటల్ మన బడి"><span><b>డిజిటల్ మన బడి</b><small>మన భవిష్యత్తు… మన గర్వం!</small></span></a>
+      <div class="top-actions"><button id="languageToggle" class="ghost-button" type="button">English</button><button id="themeToggle" class="icon-button" type="button" aria-label="Toggle theme">◐</button></div>
     </header>
-    <main id="mainView" class="main-view" aria-live="polite"></main>
-    <nav class="bottom-nav" id="bottomNav" aria-label="ప్రధాన నావిగేషన్" hidden>
-      <button type="button" id="navHome" class="active" aria-label="హోమ్"><span class="nav-icon" aria-hidden="true">⌂</span><small data-te="హోమ్" data-en="Home">హోమ్</small></button>
-      <button type="button" id="navCalendar" aria-label="క్యాలెండర్"><span class="nav-icon" aria-hidden="true">▦</span><small data-te="క్యాలెండర్" data-en="Calendar">క్యాలెండర్</small></button>
-      <button type="button" id="navProfile" aria-label="వ్యక్తిగత వివరాలు"><span class="nav-icon" aria-hidden="true">◉</span><small data-te="వ్యక్తిగత వివరాలు" data-en="Personal Details">వ్యక్తిగత వివరాలు</small></button>
-      <button type="button" id="navSettings" aria-label="సెట్టింగులు"><span class="nav-icon" aria-hidden="true">⚙</span><small data-te="సెట్టింగులు" data-en="Settings">సెట్టింగులు</small></button>
-    </nav>
-    <footer class="footer" id="appFooter">
-      <button type="button" class="footer-link" id="footerSignature">A GI Creative Space work</button>
-      <button type="button" class="footer-link" id="footerInspired">Inspired by Godavari.</button>
-    </footer>
+    <main id="view" class="view" aria-live="polite"></main>
+    <footer>Digital Mana Badi <span>•</span> A GI Creative Space initiative</footer>
   </div>
-  <script type="module" src="js/core/app.js?v=20261203-hm-resend-verification-03"></script>
-  <script type="module" src="js/shared/social-ribbon.js?v=20261119-01"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

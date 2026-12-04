@@ -3,18 +3,10 @@ export const APP_CONFIG = {
   appNameEn: "Digital Mana Badi",
   taglineTe: "మన భవిష్యత్తు… మన గర్వం!",
   taglineEn: "Our Future… Our Pride!",
-  // Replace this placeholder with the final GI Knowledge World blog URL.
-  knowledgeBlogUrl: "https://example.com/gi-knowledge-world",
   schoolName: "MPMP SCHOOL",
-  schoolCode: "",
   schoolAddress: "DAGGULURU, Andhra Pradesh",
-  schoolLocation: "DAGGULURU",
-  academicYear: "",
-  schoolLogo: "assets/branding/digital-mana-badi-logo.png",
-  schoolImage: "assets/branding/school/school-building.jpg",
-  demoMode: true
+  schoolLogo: "assets/branding/digital-mana-badi-logo.png"
 };
-
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBVQBduA_KdDtB9j21btPPUyFe_Hwgh00c",
   authDomain: "digital-mana-badi-5524a.firebaseapp.com",
