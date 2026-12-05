@@ -1,0 +1,28 @@
+/* Premium Digital Mana Badi Learning & Inspiration */
+.lp-page{max-width:760px;margin:auto;color:var(--text)}
+.lp-topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.lp-back{border:0;background:none;color:var(--green);font-size:13px;font-weight:750;padding:8px 0}
+.lp-kicker{font-size:9px;letter-spacing:.16em;color:var(--muted);font-weight:850}
+.lp-heading{text-align:center;margin:8px 0 22px}.lp-eyebrow{display:inline-block;padding:6px 11px;border-radius:99px;background:var(--surface2);color:var(--green);font-size:10px;font-weight:850;letter-spacing:.08em;text-transform:uppercase}
+.lp-heading h1{margin:10px 0 5px;color:var(--deep);font-size:clamp(25px,5vw,34px)}.lp-heading p{margin:0;color:var(--muted);font-size:13px}
+.lp-card,.lp-practice-card{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:clamp(15px,3vw,22px);box-shadow:var(--shadow);margin:14px 0}
+.lp-script-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;background:var(--surface2);border-radius:14px}
+.lp-script-switch button{border:0;border-radius:10px;background:none;color:var(--muted);padding:10px;font-size:13px;font-weight:800}
+.lp-script-switch button.is-active{background:var(--surface);color:var(--green);box-shadow:0 3px 10px #19462b17}
+.lp-section-label{display:block;color:var(--muted);font-size:11px;font-weight:750;margin:17px 0 9px}
+.lp-group-list{display:flex;gap:8px;flex-wrap:wrap}.lp-chip{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:99px;padding:8px 13px;font-size:12px;font-weight:750}
+.lp-chip.is-active{background:var(--green);border-color:var(--green);color:#fff}
+.lp-picker-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px;font-size:12px}.lp-picker-head span{color:var(--muted);font-size:10px}
+.lp-letter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:7px}
+.lp-letter{aspect-ratio:1;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);font-size:20px;font-weight:750;display:grid;place-items:center}
+.lp-letter.is-selected{background:var(--surface2);border:2px solid var(--green);color:var(--green)}.lp-letter.is-done{border-color:var(--green)}
+.lp-progress-track{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:14px}.lp-progress-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),#91b99a)}
+.lp-practice-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.lp-practice-heading .lp-section-label{margin:0 0 5px}.lp-practice-heading h2{font-size:32px;margin:0;color:var(--deep)}
+.lp-current-index{font-size:11px;color:var(--muted);font-weight:750;padding:7px 10px;border-radius:99px;background:var(--surface2)}
+.lp-stage{position:relative;display:grid;place-items:center;height:clamp(220px,42vw,310px);margin:15px 0 8px;border:1px dashed color-mix(in srgb,var(--green) 32%,var(--border));border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 45%,var(--surface),var(--bg))}
+.lp-guide{position:absolute;inset:0;display:grid;place-items:center;color:var(--green);opacity:.17;font-family:"Noto Sans Telugu","Nirmala UI",sans-serif;font-size:clamp(170px,34vw,260px);font-weight:800;line-height:1;pointer-events:none;user-select:none}
+.lp-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.lp-tip{text-align:center;color:var(--muted);font-size:11px;margin:9px 0 13px}
+.lp-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.lp-control{border:1px solid var(--border);border-radius:11px;background:var(--surface2);color:var(--text);padding:11px 7px;font-size:12px;font-weight:750}.lp-control:disabled{opacity:.4}.lp-next{background:var(--green);border-color:var(--green);color:#fff}.lp-complete{width:100%;margin-top:10px;border:0;border-radius:12px;padding:13px;background:linear-gradient(110deg,var(--green),var(--deep));color:#fff;font-weight:800;font-size:13px}
+.learning-entry-panel{display:flex;align-items:center;justify-content:space-between;gap:16px}.learning-entry-copy{display:flex;align-items:center;gap:13px;min-width:0}.learning-entry-icon{width:46px;height:46px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--surface2);color:var(--green);font-size:25px}.learning-entry-copy h2{margin:0 0 4px;color:var(--deep);font-size:16px}.learning-entry-copy p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:560px){.learning-entry-panel{align-items:stretch;flex-direction:column}.learning-entry-panel>.primary{width:100%}.lp-picker-head{align-items:flex-start;flex-direction:column;gap:4px}.lp-controls{gap:6px}.lp-control{padding:10px 5px;font-size:11px}}
